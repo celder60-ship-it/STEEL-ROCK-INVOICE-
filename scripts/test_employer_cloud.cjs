@@ -35,6 +35,8 @@ async function main(){
    body:"window.STEEL_ROCK_CLOUD={url:'https://steelrock-demo.supabase.co',publishableKey:'sb_publishable_test_key_for_e2e_only'};"}));
   await context.route('https://steelrock-demo.supabase.co/**',async route=>{
    const req=route.request(),url=new URL(req.url());
+   const cors={'access-control-allow-origin':'*','access-control-allow-headers':'apikey,authorization,content-type,prefer','access-control-allow-methods':'GET,POST,PATCH,DELETE,OPTIONS'};
+   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
    let data;
    if(url.pathname==='/auth/v1/token')data={access_token:'test-token',refresh_token:'test-refresh',expires_in:3600,user:{id:employerUid,email:'employer@example.com'}};
    else if(url.pathname==='/rest/v1/invoice_profiles')data=[{user_id:employerUid,display_name:'Employer Test',role:'employer',active:true}];
@@ -51,7 +53,7 @@ async function main(){
     }else data=[];
    }else if(url.pathname==='/auth/v1/logout')data={};
    else return route.fulfill({status:404,contentType:'application/json',body:'{"message":"Unknown route"}'});
-   return route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(data)});
+   return route.fulfill({status:200,contentType:'application/json',headers:cors,body:JSON.stringify(data)});
   });
   const page=await context.newPage();
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
