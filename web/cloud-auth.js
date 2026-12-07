@@ -1,4 +1,4 @@
-/* Secure Steel Rock team invoice API. Requires Supabase email login, per-user profile,
+/* Secure Steel Rock team invoice API. Uses Supabase SMS verification, per-user profile,
  * and server-side RLS. All active staff can read team invoices; only creators edit.
  */
 (function () {
@@ -7,7 +7,10 @@
   const base=String(opts.url||'').replace(/\/+$/,'');
   const apikey=String(opts.publishableKey||'');
   const configured=/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(base)&&apikey.length>15;
-  const STORAGE='steel-rock-cloud-session-v1';
+  const STORAGE='steel-rock-phone-session-v1';
+  // Do not reuse old email/password sessions; invoice records stay untouched.
+  try{localStorage.removeItem('steel-rock-cloud-session-v1')}catch{}
+  let pendingPhone='';
   let session=null,profile=null;
   if(configured)try{const x=JSON.parse(localStorage.getItem(STORAGE));if(x?.access_token&&x?.refresh_token)session=x}catch{}
   const listeners=[];
@@ -49,50 +52,51 @@
     const id=encodeURIComponent(session.user.id);
     const rows=await request('/rest/v1/invoice_profiles?select=user_id,display_name,role,active&user_id=eq.'+id+'&limit=1');
     const p=rows?.[0];
-    if(!p?.active||!['employee','employer'].includes(p.role))throw authError('Your account is not activated for Steel Rock invoices. Ask the employer to enable it.');
+    if(!p?.active||!['employee','employer'].includes(p.role))throw authError('This phone number is not approved for Steel Rock invoices yet. Ask the app administrator to add your number.');
     profile=p;
     notify();
     return p;
   }
-  // Invitations are sent only through Supabase Auth Admin (not public signup).
-  // The invite confirmation redirects back to the app with a short-lived
-  // session in the URL hash; remove it from the URL as soon as it is read.
-  async function acceptInvitationFromUrl(){
-    if(typeof location==='undefined'||!location.hash)return false;
-    const data=new URLSearchParams(location.hash.replace(/^#/,''));
-    if(data.get('type')!=='invite')return false;
-    const access_token=data.get('access_token'),refresh_token=data.get('refresh_token');
-    if(!access_token||!refresh_token)throw authError('Invalid invitation link. Request a new email invitation.');
-    history.replaceState(null,'',location.pathname+location.search);
-    const expires_in=Math.max(1,Number(data.get('expires_in'))||3600);
-    setSession({access_token,refresh_token,expires_at:Math.floor(Date.now()/1000)+expires_in,invite_password_pending:true});
-    try{
-      const user=await request('/auth/v1/user');
-      if(!user?.id)throw authError('Invitation account could not be verified.');
-      setSession({...session,user});
-      profile=null;notify();
-      return true;
-    }catch(error){
-      setSession(null);
-      throw error;
-    }
+  // SMS verification uses E.164 format. Canada/US 10-digit numbers get +1.
+  function normalizePhone(value){
+    const raw=String(value||'').trim();
+    const digits=raw.replace(/[^\d]/g,'');
+    let normalized=raw.startsWith('+')?('+'+digits):
+      digits.length===10?'+1'+digits:
+      digits.length===11&&digits.startsWith('1')?'+'+digits:'';
+    if(!/^\+[1-9]\d{7,14}$/.test(normalized))
+      throw authError('Enter a valid mobile number, including country code (for example +1 403 555 0123).');
+    return normalized;
   }
-  async function finishInvitation(password){
-    if(!session?.invite_password_pending||!session?.user?.id)throw authError('Open your invitation link to set a password.');
-    if(typeof password!=='string'||password.length<12||password.length>128)throw authError('Use a password at least 12 characters long.');
-    await request('/auth/v1/user',{method:'PUT',body:{password}});
-    setSession({...session,invite_password_pending:false});
-    return await fetchProfile();
+  async function requestPhoneCode(value){
+    const phone=normalizePhone(value);
+    await request('/auth/v1/otp',{method:'POST',body:{phone},token:false});
+    pendingPhone=phone;
+    return phone;
   }
-  async function signIn(email,password){
-    const response=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password},token:false});
+  async function verifyPhoneCode(value){
+    if(!pendingPhone)throw authError('Request a text message code first.');
+    const token=String(value||'').trim();
+    if(!/^\d{6}$/.test(token))throw authError('Enter the six-digit SMS verification code.');
+    const response=await request('/auth/v1/verify',{
+      method:'POST',body:{phone:pendingPhone,token,type:'sms'},token:false
+    });
+    if(!response?.access_token||!response?.refresh_token)
+      throw authError('The SMS code did not return a valid login session.');
     setSession({...response,expires_at:Math.floor(Date.now()/1000)+Number(response.expires_in||3600)});
+    pendingPhone='';
+    if(!session.user?.id) {
+      const user=await request('/auth/v1/user');
+      setSession({...session,user});
+    }
     profile=null;
-    try{return await fetchProfile()}catch(error){setSession(null);profile=null;notify();throw error}
+    try{return await fetchProfile()}catch(error){
+      // Do not leave an unauthorized user logged in to team data.
+      setSession(null);profile=null;notify();throw error;
+    }
   }
   async function restore(){
     if(!configured||!session)return null;
-    if(session.invite_password_pending)return null;
     try{await getToken();return await fetchProfile()}
     catch(error){console.warn('Cloud sign-in needs attention:',error.message);profile=null;notify();return null}
   }
@@ -121,12 +125,11 @@
   async function saveInvoice(invoice){
     requireProfile();
     const data=JSON.parse(JSON.stringify(invoice));
-    delete data.cloudId;delete data.cloudVersion;delete data.cloudSyncedAt;delete data.cloudOwnerId;delete data.cloudSyncPending;delete data.cloudSyncPending;
+    delete data.cloudId;delete data.cloudVersion;delete data.cloudSyncedAt;delete data.cloudOwnerId;delete data.cloudSyncPending;
     const headers={'Prefer':'return=representation'};
     let rows;
     if(invoice.cloudId){
-      // Optimistic concurrency prevents a second employee from silently
-      // overwriting an employer edit made after this copy was loaded.
+      // Version checks prevent stale updates from overwriting newer changes.
       rows=await request('/rest/v1/steel_rock_invoices?id=eq.'+q(invoice.cloudId)+'&version=eq.'+Number(invoice.cloudVersion||0),{
         method:'PATCH',body:{data},headers
       });
@@ -155,7 +158,7 @@
     return inv;
   }
   window.SteelRockCloud={
-    configured,signIn,signOut,restore,acceptInvitationFromUrl,finishInvitation,listInvoices,getInvoice,saveInvoice,deleteInvoice,normalize,
-    onChange(fn){listeners.push(fn)},get profile(){return profile},get user(){return session?.user||null},get needsInvitePassword(){return Boolean(session?.invite_password_pending)}
+    configured,requestPhoneCode,verifyPhoneCode,normalizePhone,signOut,restore,listInvoices,getInvoice,saveInvoice,deleteInvoice,normalize,
+    onChange(fn){listeners.push(fn)},get profile(){return profile},get user(){return session?.user||null}
   };
 })();
