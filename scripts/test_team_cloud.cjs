@@ -13,6 +13,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
  const rootUrl='http://127.0.0.1:'+server.address().port;
  const uid='11111111-1111-4111-8111-111111111111';
  const another='22222222-2222-4222-8222-222222222222';
+ const emptyStaff='66666666-6666-4666-8666-666666666666';
  let version=1, next=3959;
  const invoice=(owner,employee,number,customer,id)=>({
   id,created_by:owner,employee_name:employee,invoice_number:number,created_at:'2026-12-06T20:00:00Z',
@@ -46,6 +47,14 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
        user:{id:uid,email:body.email}};
    }
    else if(url.pathname==='/rest/v1/invoice_profiles')response=[{user_id:uid,display_name:'Employee Alpha',active:true,role:'employee'}];
+   else if(url.pathname==='/rest/v1/steel_rock_employee_directory'){
+     assert.equal(url.searchParams.get('select'),'auth_user_id,display_name');
+     response=[
+       {auth_user_id:uid,display_name:'Employee Alpha'},
+       {auth_user_id:another,display_name:'Employee Beta'},
+       {auth_user_id:emptyStaff,display_name:'Employee Gamma'}
+     ];
+   }
    else if(url.pathname==='/rest/v1/steel_rock_invoices'){
     if(req.method()==='GET')response=items;
     if(req.method()==='POST'){
@@ -80,6 +89,21 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   assert.equal(await page.locator('#teamList button').count(),2);
   assert.match(await page.locator('#teamList').innerText(),/Employee Alpha/);
   assert.match(await page.locator('#teamList').innerText(),/Employee Beta/);
+  const bubbles=page.locator('#teamEmployeeBubbles button');
+  assert.equal(await bubbles.count(),4,'All + three linked employee bubbles');
+  const gamma=bubbles.filter({hasText:'Employee Gamma'});
+  await gamma.click();
+  assert.equal(await gamma.getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#teamList button').count(),0);
+  assert.match(await page.locator('#teamList').innerText(),/No shared invoices saved by this employee yet/);
+  const beta=bubbles.filter({hasText:'Employee Beta'});
+  await beta.click();
+  assert.equal(await beta.getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#teamList button').count(),1,'Selecting beta filters invoices by creator');
+  assert.match(await page.locator('#teamList').innerText(),/Beta Customer/);
+  const all=bubbles.filter({hasText:'All employees'});
+  await all.click();
+  assert.equal(await page.locator('#teamList button').count(),2);
   await page.locator('#teamSearch').fill('Beta');
   assert.equal(await page.locator('#teamList button').count(),1);
   await page.locator('#teamList button').first().click();
@@ -102,12 +126,17 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   assert.equal(await page.locator('#save').isEnabled(),true);
   await page.locator('#teamSearch').fill('');
   assert.equal(await page.locator('#teamList button').count(),3);
+  const alpha=page.locator('#teamEmployeeBubbles button').filter({hasText:'Employee Alpha'});
+  assert.match(await alpha.innerText(),/2 invoices/);
+  await alpha.click();
+  assert.equal(await page.locator('#teamList button').count(),2,'Alpha bubble contains her two saved invoices');
   await page.locator('#teamSignOut').click();
   await page.locator('#teamLogin').waitFor({state:'visible',timeout:12000});
   assert.equal(await page.locator('#teamLogin').isVisible(),true);
   assert.equal(await page.locator('#teamList button').count(),0);
+  assert.equal(await page.locator('#teamEmployeeBubbles button').count(),0,'Employee bubbles clear on sign-out');
   assert.equal(errors.length,0,errors.join('\n'));
-  console.log('Employee ID + access code, shared team list, creator-only editing and logout passed.');
+  console.log('Employee bubbles including zero-invoice staff, creator-only invoice view, counts and logout passed.');
   await context.close();
  }finally{if(browser)await browser.close();server.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});
