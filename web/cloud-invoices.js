@@ -75,6 +75,22 @@
       toast('Saved locally only. Retry Save to send to employer.');
     }finally{button.disabled=false}
   };
+  const ownNew=document.querySelector('#new').onclick;
+  document.querySelector('#new').onclick=()=>{
+    const before=current.id;ownNew();
+    if(cloud.profile&&current.id!==before){
+      current.employeeName=cloud.profile.display_name;
+      employee.value=current.employeeName;persist();
+    }
+  };
+  const ownDuplicate=document.querySelector('#duplicate').onclick;
+  document.querySelector('#duplicate').onclick=()=>{
+    ownDuplicate();
+    // Duplicating must CREATE a new remote record, not overwrite the source.
+    delete current.cloudId;delete current.cloudVersion;delete current.cloudSyncedAt;
+    if(cloud.profile)current.employeeName=cloud.profile.display_name;
+    render();persist();
+  };
   const ownDelete=document.querySelector('#delete').onclick;
   document.querySelector('#delete').onclick=async()=>{
     if(!current.cloudId){ownDelete();return}
