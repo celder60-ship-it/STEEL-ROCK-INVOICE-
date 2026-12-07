@@ -51,71 +51,29 @@ const {chromium}=require('playwright');
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     page.on('dialog',d=>d.accept());
     await page.goto('http://127.0.0.1:'+server.address().port+'/');
-    assert.equal(await page.locator('#dutyEnd').getAttribute('type'),'time','End time uses native time picker');
-    assert.equal(await page.locator('#dutyEndPick').isVisible(),true,'End time has visible picker arrow');
-    assert.equal(await page.locator('#dutyEndMidnight').isVisible(),true,'Midnight remains selectable');
-    assert.equal(await page.locator('#dutyPanel').isVisible(),true);
-    await page.locator('#employee').fill(employee);
-    await page.locator('#dutyDate').fill(date);
-    async function add(status,start,end,note){
-      await page.locator('#dutyStatus').selectOption(status);
-      await page.locator('#dutyStart').fill(start);
-      if(end==='24:00'){await page.locator('#dutyEndMidnight').check();assert.equal(await page.locator('#dutyEnd').isDisabled(),true)}
-      else{await page.locator('#dutyEndMidnight').uncheck();await page.locator('#dutyEnd').fill(end)}
-      await page.locator('#dutyNote').fill(note);
-      await page.locator('#dutySave').click();
+    async function checkLayout(){
+      assert.equal(await page.locator('#quickPanel, #dutyPanel').count(),0);
+      for(const id of ['editor','entries','employee','week','preview','pdf','png','backup'])
+        assert.equal(await page.locator('#'+id).isVisible(),true,id+' remains visible');
+      assert.equal(await page.getByRole('heading',{name:'Biweekly timesheet'}).isVisible(),true);
     }
-    for(const x of rows)await add(x.status,x.start,x.end,x.note);
-    await page.locator('#dutyEntries .duty-entry').last().getByRole('button',{name:'Edit'}).click();
-    assert.equal(await page.locator('#dutyEndMidnight').isChecked(),true,'24:00 survives editing');
-    assert.equal(await page.locator('#dutyEnd').isDisabled(),true,'Midnight mode disables the time picker');
-    await page.locator('#dutyCancel').click();
-    assert.equal(await page.locator('#dutyEntries .duty-entry').count(),4);
-    assert.equal(await page.locator('#dutyOffTotal').textContent(),'14h 00m');
-    assert.equal(await page.locator('#dutyOnTotal').textContent(),'6h 00m');
-    assert.equal(await page.locator('#dutyDrivingTotal').textContent(),'4h 00m');
-    assert.equal(await page.locator('#dutyUnlogged').textContent(),'0h 00m');
-    assert.match(await page.locator('#dutyComplete').textContent(),/All 24 hours/);
-    assert.equal(await page.locator('.duty-bar').count(),4);
-    await add('driving','09:00','10:00','invalid overlapping entry');
-    assert.match(await page.locator('#dutyError').textContent(),/overlaps another record/);
-    assert.equal(await page.locator('#dutyEntries .duty-entry').count(),4);
-    const download=page.waitForEvent('download',{timeout:10000});
-    await page.locator('#dutyExport').click();
-    const file=await download;
-    assert.equal(file.suggestedFilename(),'Steel-Rock-Duty-'+date+'.csv');
-    const filePath=path.join('/tmp','steel-rock-duty-test.csv');await file.saveAs(filePath);
-    assert.match(fs.readFileSync(filePath,'utf-8'),/Driving/);
-    assert.match(fs.readFileSync(filePath,'utf-8'),/Off duty/);
-    await page.reload();await page.locator('#employee').fill(employee);
-    await page.locator('#dutyDate').fill(date);
-    assert.equal(await page.locator('#dutyEntries .duty-entry').count(),4,'Saved status log restored after reload');
-    assert.equal(await page.locator('#dutyComplete').textContent(),'All 24 hours accounted for');
-    // Main screen offers one-tap duty controls with saved live status.
-    assert.equal(await page.locator('#quickPanel').isVisible(),true);
-    assert.equal(await page.locator('main > section').first().getAttribute('id'),'quickPanel','Quick actions come first');
-    await page.evaluate((employee)=>{
-      localStorage.setItem('steel-rock-quick-duty-active-v1',JSON.stringify({
-        employee,status:'driving',since:new Date(Date.now()-3*60000).toISOString()
-      }));
-    },employee);
+    await checkLayout();
+    await page.locator('#employee').fill(employee);
+    await page.locator('#date').fill(date);
+    await page.locator('#start').fill('08:00');
+    await page.locator('#end').fill('16:00');
+    await page.locator('#notes').fill('Test work');
+    await page.locator('#saveEntry').click();
+    assert.equal(await page.locator('#grandTotal').textContent(),'8.00');
     await page.reload();
-    assert.equal(await page.locator('#quickCurrent').textContent(),'Driving','Active duty state survives reload');
-    assert.equal(await page.locator('[data-quick-status="driving"]').getAttribute('aria-pressed'),'true');
-    await page.locator('[data-quick-status="on"]').click();
-    assert.equal(await page.locator('#quickCurrent').textContent(),'On duty');
-    let snapshot=await page.evaluate(()=>JSON.parse(localStorage.getItem('steel-rock-duty-v1')).entries);
-    assert.ok(snapshot.some(r=>r.note==='One-tap duty tracker'&&r.status==='driving'),'Ending drive automatically saves the period');
-    assert.ok(snapshot.filter(r=>r.date===date).length===4,'Original manually entered records are preserved');
-    await page.locator('[data-quick-status="off"]').click();
-    assert.equal(await page.locator('#quickCurrent').textContent(),'Off duty');
-    const worked=await page.locator('#quickWorked').textContent();
-    await page.waitForTimeout(1200);
-    assert.equal(await page.locator('#quickWorked').textContent(),worked,'Off duty does not accrue worked hours');
-    await page.reload();
-    assert.equal(await page.locator('#quickCurrent').textContent(),'Off duty','Off duty resumes after reload');
-    assert.equal(await page.locator('#quickEmployee').getAttribute('readonly'),'','Employee name is fixed during active timer');
+    await checkLayout();
+    assert.equal(await page.locator('#grandTotal').textContent(),'8.00');
+    await page.locator('#entries').getByRole('button',{name:'Edit'}).click();
+    await page.locator('#end').fill('17:00');
+    await page.locator('#saveEntry').click();
+    assert.equal(await page.locator('#grandTotal').textContent(),'9.00');
+    assert.equal(await page.locator('#entries .entry').count(),1);
     assert.equal(errors.length,0,errors.join('\n'));
-    console.log('24-hour duty log, quick status switching, midnight rollover, restart persistence and off-duty exclusion passed');
+    console.log('Simplified layout, daily edits, totals and reload persistence passed');
   }finally{if(browser)await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
