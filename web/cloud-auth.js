@@ -94,6 +94,19 @@
   }
   const q=id=>{if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id)))throw authError('Invalid cloud invoice ID.');return id};
   function requireProfile(){if(!profile?.active)throw authError('Sign in to Steel Rock team sync.')}
+  async function listEmployees(){
+    requireProfile();
+    // RLS plus column grants only expose enabled employees' names and UUIDs.
+    // Employee IDs and access codes never leave the staff administration service.
+    const employees=[];
+    for(let offset=0;;offset+=1000){
+      const batch=await request('/rest/v1/steel_rock_employee_directory?select=auth_user_id,display_name&order=display_name.asc&limit=1000&offset='+offset);
+      if(!Array.isArray(batch))throw authError('Could not retrieve employee names.');
+      employees.push(...batch);
+      if(batch.length<1000)break;
+    }
+    return employees;
+  }
   async function listInvoices(){
     requireProfile();
     const result=[];
@@ -146,7 +159,7 @@
     return inv;
   }
   window.SteelRockCloud={
-    configured,signInWithEmployeeId,normalizeEmployeeId,signOut,restore,listInvoices,getInvoice,saveInvoice,deleteInvoice,normalize,
+    configured,signInWithEmployeeId,normalizeEmployeeId,signOut,restore,listInvoices,listEmployees,getInvoice,saveInvoice,deleteInvoice,normalize,
     onChange(fn){listeners.push(fn)},get profile(){return profile},get user(){return session?.user||null}
   };
 })();

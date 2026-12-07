@@ -8,7 +8,7 @@
  if(!cloud)return;
  const $=id=>document.getElementById(id);
  const status=$('teamStatus'),list=$('teamList');
- let teamRows=[],busy=false;
+ let teamRows=[],linkedEmployees=[],selectedEmployee=null,busy=false;
  const mine=inv=>Boolean(cloud.profile&&cloud.user?.id&&inv.cloudOwnerId===cloud.user.id);
  const readonly=()=>Boolean(current.cloudId&&!mine(current));
  function tell(message){status.textContent=message}
@@ -45,23 +45,101 @@
    else db.invoices[index]=structuredClone(inv);
    persist();savedList();
  }
+ // Employee bubbles come from the permission-limited directory, including
+ // newly linked staff who have not created an invoice yet. We also keep
+ // historic invoice creators visible even if they are no longer enabled.
+ function employeesWithCounts(){
+   const people=new Map();
+   for(const e of linkedEmployees){
+     if(typeof e.auth_user_id!=='string')continue;
+     people.set(e.auth_user_id,{
+       userId:e.auth_user_id,name:String(e.display_name||'Employee'),
+       count:0,linked:true
+     });
+   }
+   for(const row of teamRows){
+     if(typeof row.created_by!=='string')continue;
+     if(!people.has(row.created_by)){
+       people.set(row.created_by,{
+         userId:row.created_by,name:String(row.employee_name||'Former employee'),
+         count:0,linked:false
+       });
+     }
+     people.get(row.created_by).count++;
+   }
+   const ownId=cloud.user?.id;
+   if(ownId&&!people.has(ownId)&&cloud.profile){
+     people.set(ownId,{
+       userId:ownId,name:cloud.profile.display_name,
+       count:0,linked:true
+     });
+   }
+   return [...people.values()].sort((a,b)=>
+     a.name.localeCompare(b.name,undefined,{sensitivity:'base'})||
+     a.userId.localeCompare(b.userId)
+   );
+ }
+ function initials(name){
+   const parts=String(name||'').trim().split(/\s+/).filter(Boolean);
+   return parts.length>1?(parts[0][0]+parts[parts.length-1][0]).toUpperCase():
+     (parts[0]||'?').slice(0,2).toUpperCase();
+ }
+ function renderEmployeeBubbles(){
+   const people=employeesWithCounts();
+   if(selectedEmployee&&!people.some(e=>e.userId===selectedEmployee))selectedEmployee=null;
+   const area=$('teamEmployeeBubbles');area.replaceChildren();
+   const total=teamRows.length;
+   $('teamEmployeesSummary').textContent=people.length+' linked or historical employee'+
+     (people.length===1?'':'s');
+   function bubble({userId,name,count}){
+     const button=document.createElement('button');
+     button.type='button';button.className='employee-bubble';
+     const selected=selectedEmployee===userId;
+     button.setAttribute('aria-pressed',String(selected));
+     button.setAttribute('aria-label',
+       name+': '+count+' invoice'+(count===1?'':'s')+'. Tap to view.');
+     const avatar=document.createElement('span');avatar.className='employee-avatar';
+     avatar.textContent=userId===null?'ALL':initials(name);
+     const label=document.createElement('span');label.className='employee-label';
+     label.textContent=name;
+     const amount=document.createElement('span');amount.className='employee-invoices';
+     amount.textContent=count+' invoice'+(count===1?'':'s');
+     button.append(avatar,label,amount);
+     button.onclick=()=>{
+       selectedEmployee=userId;
+       $('teamSearch').value='';
+       showTeam();
+     };
+     area.append(button);
+   }
+   bubble({userId:null,name:'All employees',count:total});
+   for(const person of people)bubble(person);
+ }
  function showTeam(){
+   renderEmployeeBubbles();
    list.replaceChildren();
    const query=$('teamSearch').value.trim().toLowerCase();
-   const visible=teamRows.filter(row=>[row.employee_name,row.invoice_number,row.data?.customer,row.data?.date,row.data?.location]
+   const scoped=selectedEmployee===null?teamRows:teamRows.filter(row=>row.created_by===selectedEmployee);
+   const visible=scoped.filter(row=>[row.employee_name,row.invoice_number,row.data?.customer,row.data?.date,row.data?.location]
      .some(v=>String(v||'').toLowerCase().includes(query)));
-   $('teamCount').textContent=teamRows.length+' team invoice'+(teamRows.length===1?'':'s')+' · '+visible.length+' shown';
+   $('teamCount').textContent=scoped.length+' invoice'+(scoped.length===1?'':'s')+
+     (selectedEmployee===null?' from all employees':' for selected employee')+
+     ' · '+visible.length+' shown';
    if(!visible.length){
      const p=document.createElement('p');p.className='hint';
-     p.textContent=teamRows.length?'No matching shared invoices.':'No team invoices uploaded yet.';
+     p.textContent=selectedEmployee!==null&&!scoped.length?
+       'No shared invoices saved by this employee yet.':
+       teamRows.length?'No matching shared invoices.':'No team invoices uploaded yet.';
      list.append(p);return;
    }
    for(const row of visible){
      const b=document.createElement('button');b.type='button';
      const title=document.createElement('b');title.textContent='Invoice '+row.invoice_number;
-     const info=document.createElement('small');info.textContent=(row.data?.customer||'No customer')+' · '+(row.data?.date||'No date');
+     const info=document.createElement('small');
+     info.textContent=(row.data?.customer||'No customer')+' · '+(row.data?.date||'No date');
      const who=document.createElement('small');
-     who.textContent='Employee: '+(row.employee_name||'Unassigned')+(row.created_by===cloud.user?.id?' · Yours':' · View only');
+     who.textContent='Employee: '+(row.employee_name||'Unassigned')+
+       (row.created_by===cloud.user?.id?' · Yours':' · View only');
      b.append(title,info,who);
      b.onclick=()=>openTeam(row);list.append(b);
    }
@@ -77,11 +155,18 @@
  }
  async function refresh(){
    if(!cloud.profile)return;
-   tell('Loading everyone’s invoices…');
+   tell('Loading employees and shared invoices…');
    try{
-     teamRows=await cloud.listInvoices();
+     const [invoices,employees]=await Promise.allSettled([
+       cloud.listInvoices(),cloud.listEmployees()
+     ]);
+     if(invoices.status!=='fulfilled')throw invoices.reason;
+     teamRows=invoices.value;
+     linkedEmployees=employees.status==='fulfilled'?employees.value:[];
      showTeam();
-     tell('Team invoices updated · '+new Date().toLocaleTimeString());
+     tell(employees.status==='fulfilled'?
+       'Employees and invoices updated · '+new Date().toLocaleTimeString():
+       'Invoices updated. Linked employee names could not be loaded; showing saved invoice creators.');
    }catch(error){tell('Could not refresh shared invoices: '+error.message);console.error(error)}
  }
  const oldSave=$('save').onclick;
@@ -188,7 +273,9 @@
  $('teamSignOut').onclick=async()=>{
    if(db.invoices.some(i=>i.cloudSyncPending)&&!confirm('Some invoice changes have not uploaded. Sign out anyway?'))return;
    await cloud.signOut();
-   teamRows=[];list.replaceChildren();
+   teamRows=[];linkedEmployees=[];selectedEmployee=null;
+   list.replaceChildren();$('teamEmployeeBubbles').replaceChildren();
+   $('teamEmployeesSummary').textContent='Select an employee to see their invoices.';
    // Do not leave team-only copies available without an authenticated session.
    db.invoices=db.invoices.filter(i=>!i.cloudId||i.cloudSyncPending);
    if(current.cloudId&&!current.cloudSyncPending)current=fresh();
