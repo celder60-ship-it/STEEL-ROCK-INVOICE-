@@ -42,7 +42,16 @@ public class MainActivity extends Activity {
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if (!"https".equals(uri.getScheme()) || !"invoice.local".equals(uri.getHost())) {
+                // Allow only the Steel Rock team's secured invoice/auth API.
+                // All other external hosts stay blocked in the packaged WebView.
+                String host = uri.getHost(), remotePath = uri.getPath();
+                if ("https".equals(uri.getScheme()) &&
+                    "snubtbbtvrxkpqxzydva.supabase.co".equals(host) &&
+                    remotePath != null &&
+                    (remotePath.startsWith("/auth/v1/") || remotePath.startsWith("/rest/v1/"))) {
+                    return null;
+                }
+                if (!"https".equals(uri.getScheme()) || !"invoice.local".equals(host)) {
                     return emptyResponse();
                 }
                 String path = uri.getPath();
