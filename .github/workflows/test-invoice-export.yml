@@ -23,6 +23,10 @@ jobs:
         env:
           NODE_PATH: /tmp/steel-rock-export-test/node_modules
         run: node scripts/test_invoice_exports.cjs
+      - name: Test shared team invoices and creator-only editing
+        env:
+          NODE_PATH: /tmp/steel-rock-export-test/node_modules
+        run: node scripts/test_team_cloud.cjs
       - name: Verify one-page PDF geometry and PNG resolution
         run: |
           python3 -m venv /tmp/export-verify
