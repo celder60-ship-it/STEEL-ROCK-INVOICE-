@@ -143,7 +143,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   assert.equal(items.length,3);
   assert.equal(items[0].employee_name,'Employee Alpha');
   assert.equal(items[0].data.customer,'New Customer');
-  assert.match(await page.locator('#saved').innerText(),/Employee: Employee Alpha/);
+  assert.match(await page.locator('#saved').textContent(),/Employee: Employee Alpha/);
   assert.equal(await page.locator('#save').isEnabled(),true);
   await page.locator('#menuToggle').click();
   await page.locator('#teamSearch').fill('');
@@ -160,7 +160,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   items[0].version=2;
   await page.locator('#teamRefresh').click();
   await page.waitForFunction(()=>document.querySelector('#saved')?.textContent.includes('03973'),undefined,{timeout:12000});
-  assert.match(await page.locator('#saved').innerText(),/03973/);
+  assert.match(await page.locator('#saved').textContent(),/03973/);
   assert.equal(await page.locator('#saved button').count(),1,'Cloud refresh must not create duplicate saved invoices');
   assert.match(await page.locator('#teamList button').first().innerText(),/03959/);
   assert.match(await page.locator('#teamList button').last().innerText(),/03973/);
