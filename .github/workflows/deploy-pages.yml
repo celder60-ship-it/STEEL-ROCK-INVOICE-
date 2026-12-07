@@ -20,12 +20,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-      - name: Check connected app assets
+      - name: Check standalone invoice app assets
         run: |
-          test -s web/cloud-config.js
-          test -s web/cloud-auth.js
-          test -s web/cloud-invoices.js
-          test -s web/employer/index.html
+          test -s web/index.html
+          test -s web/invoice-export.js
+          test -s web/native-ios.js
+          test -s web/sw.js
+          test ! -e web/cloud-auth.js
+          test ! -e web/employer/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ./web
