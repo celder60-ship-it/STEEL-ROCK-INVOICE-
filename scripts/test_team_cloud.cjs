@@ -100,6 +100,23 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   assert.equal(await page.locator('#loginScreen').isVisible(),false,'Session restored without another login');
   assert.match(await page.locator('#signedInName').textContent(),/Employee Alpha/);
   await page.locator('#menuToggle').click();
+  await page.waitForFunction(()=>document.querySelector('#menuInvoiceCount')?.textContent.includes('1 shared invoice'));
+  assert.match(await page.locator('#drawerIdentity').textContent(),/Employee Alpha/);
+  await page.locator('#menuSettings > summary').click();
+  await page.locator('#prefFuelPercent').fill('20');
+  await page.locator('#prefHotelRate').fill('225.50');
+  await page.locator('#prefAppearance').selectOption('dark');
+  await page.locator('#savePreferences').click();
+  assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('theme-dark')),true);
+  await page.reload();
+  await page.locator('#welcomeTitle').waitFor({state:'visible',timeout:12000});
+  await page.locator('#menuToggle').click();
+  await page.locator('#menuSettings > summary').click();
+  assert.equal(await page.locator('#prefFuelPercent').inputValue(),'20');
+  assert.equal(await page.locator('#prefHotelRate').inputValue(),'225.5');
+  assert.equal(await page.locator('#prefAppearance').inputValue(),'dark');
+  assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('theme-dark')),true,'Dark mode must survive session restoration');
+  await page.locator('#menuFolders > summary').click();
   await page.locator('#teamList button').first().waitFor({state:'visible',timeout:12000});
   assert.equal(await page.locator('#teamList button').count(),2);
   assert.match(await page.locator('#teamList button').first().innerText(),/03972/);
@@ -137,6 +154,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   // Start a new invoice as Alpha; it should upload, not only save locally.
   await page.locator('#menuToggle').click();
   await page.locator('#new').click();
+  assert.match(await page.locator('[data-i="1"][data-r=description]').inputValue(),/20%/);
   await page.locator('[data-f=customer]').fill('New Customer');
   await page.locator('[data-i="0"][data-r=qty]').fill('2');
   await page.locator('[data-i="0"][data-r=price]').fill('50');
@@ -152,6 +170,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   assert.equal(await page.locator('#teamList button').count(),3);
   const alpha=page.locator('#teamEmployeeBubbles button').filter({hasText:'Employee Alpha'});
   assert.match(await alpha.innerText(),/2 invoices/);
+  assert.match(await page.locator('#menuInvoiceCount').textContent(),/2 shared invoices/);
   await alpha.click();
   assert.equal(await page.locator('#teamList button').count(),2,'Alpha bubble contains her two saved invoices');
   // Server may correct imported invoice numbering after upload. Refresh must
@@ -167,6 +186,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   assert.match(await page.locator('#teamList button').first().innerText(),/03973/);
   assert.match(await page.locator('#teamList button').last().innerText(),/03959/);
   assert.match(await page.locator('#teamDateOrder').innerText(),/Dec 6, 2026.*Nov 16, 2026/);
+  await page.locator('#menuLocal > summary').click();
   await page.locator('#saved button').filter({hasText:'03973'}).click();
   await page.waitForFunction(()=>document.querySelector('[data-f=number]')?.value==='03973');
   assert.equal(await page.locator('[data-f=customer]').inputValue(),'New Customer');
@@ -175,6 +195,10 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   await page.locator('#new').click();
   assert.equal(await page.locator('[data-f=number]').inputValue(),'03974',
     'New draft must follow the highest shared invoice number');
+  assert.match(await page.locator('[data-i="1"][data-r=description]').inputValue(),/20%/);
+  await page.locator('#add-hotel').click();
+  assert.equal(await page.locator('#rows tr').last().locator('[data-r=price]').inputValue(),'225.50');
+  assert.equal(await page.locator('#rows tr').last().locator('[data-r=unit]').inputValue(),'night');
   await page.locator('#menuToggle').click();
   await page.locator('#teamSignOut').click();
   await page.locator('#teamLogin').waitFor({state:'visible',timeout:12000});
