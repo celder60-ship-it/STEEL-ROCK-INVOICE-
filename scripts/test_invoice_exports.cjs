@@ -18,8 +18,14 @@ async function main(){
   const page=await context.newPage();
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
+  page.on('request',req=>{if(req.url().includes('supabase.co'))errors.push('Unexpected cloud request: '+req.url())});
   page.on('dialog',d=>{ if(d.type()==='alert')errors.push(d.message());return d.accept(); });
   await page.goto('http://127.0.0.1:'+server.address().port+'/');
+  assert.equal(await page.locator('#cloudPanel,#cloudLogin,#employerLink').count(),0);
+  assert.equal(await page.evaluate(()=>typeof window.SteelRockCloud),'undefined');
+  await page.locator('#save').click();
+  assert.match(await page.locator('#toast').innerText(),/Enter the employee name/);
+  assert.equal(await page.locator('#saved button').count(),0);
   await page.locator('#employee-name').fill('Test Employee');
   await page.locator('[data-f=number]').fill('90001');
   await page.locator('[data-f=date]').fill('2026-11-18');
@@ -34,6 +40,10 @@ async function main(){
   assert.match(await page.locator('#total').innerText(),/1,207\.50/);
   assert.equal(await page.locator('.totals').innerText().then(x=>x.includes('GST 5%')),true);
   await page.locator('#save').click();
+  assert.match(await page.locator('#saved').innerText(),/Employee: Test Employee/);
+  assert.doesNotMatch(await page.locator('#saved').innerText(),/Cloud synced|Sync pending|Local only/);
+  await page.reload();
+  assert.equal(await page.locator('#employee-name').inputValue(),'Test Employee');
   assert.match(await page.locator('#saved').innerText(),/Employee: Test Employee/);
   for(const [id,ext] of [['save-pdf','pdf'],['save-image','png']]){
    const pending=page.waitForEvent('download',{timeout:30000});
