@@ -31,7 +31,8 @@
     get('quickCurrent').textContent=text;
     get('quickCurrent').dataset.status=on?.status||'none';
     get('quickSince').textContent=on?'Started '+new Date(on.since).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'Press a status button to begin recording.';
-    get('quickElapsed').textContent=on?duration(now.getTime()-Date.parse(on.since)):'0h 00m';
+    get('quickElapsed').parentNode.querySelector('small').textContent=on?.status==='off'?'Not counted':'Current period';
+    get('quickElapsed').textContent=on?.status==='off'?'—':on?duration(now.getTime()-Date.parse(on.since)):'0h 00m';
     for(const button of buttons)button.setAttribute('aria-pressed',String(!!on&&button.dataset.quickStatus===on.status));
     input.readOnly=!!on;input.title=on?'This name is fixed while the duty timer is running.':'';
     const totals=recordedToday(),midnight=new Date(now.getFullYear(),now.getMonth(),now.getDate());
