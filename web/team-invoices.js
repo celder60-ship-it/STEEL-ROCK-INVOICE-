@@ -29,7 +29,7 @@
    $('teamAccount').hidden=!active;
    if(active){
      $('teamIdentity').textContent='Signed in: '+cloud.profile.display_name;
-     if(!current.cloudId&&!current.employeeName.trim()){
+     if(!current.cloudId&&!String(current.employeeName||'').trim()){
        current.employeeName=cloud.profile.display_name;
        $('employee-name').value=current.employeeName;
        db.employeeName=current.employeeName;
