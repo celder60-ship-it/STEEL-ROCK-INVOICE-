@@ -1,4 +1,4 @@
-name: Publish Steel Rock iPhone App
+name: Publish Steel Rock Web App (Mobile and PC)
 on:
   push:
     branches: [main]
@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-      - name: Check team invoice app assets
+      - name: Verify mobile and desktop web app assets
         run: |
           test -s web/index.html
           test -s web/invoice-export.js

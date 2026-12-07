@@ -1,13 +1,13 @@
 # Steel Rock Invoice — Employee ID & Access Code Login
 
-Steel Rock Energy Services Ltd. standalone invoice app for iPhone, Android and PC with an in-app shared team invoice library. Employees **do not need email addresses or phone numbers**.
+Steel Rock Energy Services Ltd. **web-only** invoice app that opens in a browser on **Android phones, iPhones, tablets, laptops and desktop PCs**. All employees use the same website, with a shared team invoice library and Employee ID/access-code logins. Employees **do not need email addresses or phone numbers**. **No APK or native iPhone app is built or distributed.**
 
 ## Web app links
 
 - **Employee invoice app:** https://celder60-ship-it.github.io/STEEL-ROCK-INVOICE-/
 - **Protected employee ID/code generator:** https://celder60-ship-it.github.io/STEEL-ROCK-INVOICE-/admin/
 
-Open the employee app in Safari on iPhone and use **Share → Add to Home Screen**. Android APK and unsigned native iPhone IPA are built with GitHub Actions. Native iPhone IPA installation needs valid Apple signing.
+**Open the same URL on any device.** On Android, use Chrome or another modern browser; on iPhone/iPad, use Safari; on a PC, use Chrome, Edge, Firefox or Safari. There is **nothing to download or install**. Optional: add the webpage to your phone's Home Screen (Safari: Share → Add to Home Screen; Chrome: menu → Add to Home screen) for convenient access. The web app is deployed through GitHub Pages and is available on mobile and desktop.
 
 ## Employee invoice bubbles
 
@@ -58,7 +58,7 @@ The manager code can be rotated from the generator at any time. Keep it in a pas
 
 The **SHARED TEAM INVOICES** list is explicitly sorted **oldest to newest by the original invoice date**, not the time an employee uploaded or edited the record. The date is displayed on each invoice card and a date-range indicator shows which numbers begin and end the displayed list. Employee bubbles use the same chronological order, and the app's separate **Saved on this device** list also shows dates and distinguishes shared copies from local-only records.
 
-For the 15 imported Cody Elder invoices, the date/number sequence is **November 16, 2026 = 03959** through **December 6, 2026 = 03973**; subsequent newly created shared invoices follow the server sequence starting at **03974**. If you see an old order on an installed iPhone/Android Home Screen app, **refresh the app then tap Refresh shared invoices**. The client cache is updated with this release. Previously printed PDFs or old local-only records are not silently renumbered.
+For the 15 imported Cody Elder invoices, the date/number sequence is **November 16, 2026 = 03959** through **December 6, 2026 = 03973**; subsequent newly created shared invoices follow the server sequence starting at **03974**. If you see an old order on any phone or PC browser, **reload the webpage, then tap Refresh shared invoices**. The client cache is updated with this release. Previously printed PDFs or old local-only records are not silently renumbered.
 
 ## Corrected historical invoice numbering
 
@@ -84,3 +84,7 @@ An invoice can be saved locally when offline, but shared team upload and login r
 ## Verification
 
 GitHub Actions browser tests cover login-code validation, approved/disabled access, shared invoice attribution, PDF/PNG exports, and the protected employee generator. Real live administrator account creation must also be verified against Supabase Auth after first use. No phone SMS provider is needed.
+
+## Web-only publishing policy
+
+Only the **Publish Steel Rock Web App (Mobile and PC)** GitHub Pages workflow and the web-based invoice tests are maintained for Steel Rock Invoice. Automatic and manual Android APK and native iPhone IPA workflows for **the invoice app** have been removed. Older downloaded APK/IPA files may still exist outside this repository, but are no longer updated or required; use the web link above. The independent Timesheet project is unchanged.
