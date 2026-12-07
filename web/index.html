@@ -140,7 +140,7 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)],ke
 try{localStorage.removeItem('steel-rock-cloud-session-v1')}catch(e){}
 let db={business:{name:'STEEL ROCK ENERGY SERVICES LTD.',tax:'831554597RT0001',address:'3801-887 10th Street SW Calgary AB T2P 1P4',email:'steelrockenergyservices@outlook.com',phone:'1-587-437-8777'},invoices:[],draft:null};try{const d=JSON.parse(localStorage.getItem(key));if(d&&Array.isArray(d.invoices))db=d}catch(e){};
 const blankRow=()=>({qty:'',description:'',price:'',unit:''});const uid=()=>globalThis.crypto?.randomUUID?.()||('inv-'+Date.now()+'-'+Math.random().toString(36).slice(2));const money=n=>new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(n);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function nextNumber(){return String(Math.max(3958,...db.invoices.map(i=>/^\d+$/.test(i.number)?Number(i.number):0))+1).padStart(5,'0')}
+function nextNumber(){return String(Math.max(3958,Number(db.lastTeamInvoiceNumber)||0,...db.invoices.map(i=>/^\d+$/.test(i.number)?Number(i.number):0))+1).padStart(5,'0')}
 function fresh(){return {id:uid(),business:{...db.business},number:nextNumber(),employeeName:db.employeeName||'',date:'',customer:'',address:'',contact:'',location:'',po:'',soldBy:'',terms:'',fob:'',via:'',notes:'',gst:5,pst:0,rows:Array.from({length:18},(_,i)=>i===1?{...blankRow(),qty:'1',description:'Fuel surcharge @ 15% × first line',formula:'fuel15'}:blankRow())}}let current=db.draft||fresh();let timer;
 function toast(t){$('#toast').textContent=t;$('#toast').style.display='block';clearTimeout(timer);timer=setTimeout(()=>$('#toast').style.display='none',3200)}
 function persist(){db.draft=current;try{localStorage.setItem(key,JSON.stringify(db));$('#status').textContent='Draft saved on this device'}catch(e){$('#status').textContent='Storage unavailable — export a backup';toast('Could not save on this device. Export a backup.')}}
@@ -206,4 +206,4 @@ if (window.InvoiceAndroid) {
   document.querySelector('#backup').onclick=()=>{db.draft=current;InvoiceAndroid.saveBackup(JSON.stringify(db,null,2));};
 }
 if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
-</script><script src="cloud-config.js?v=14"></script><script src="cloud-auth.js?v=18"></script><script src="team-invoices.js?v=18"></script><script src="native-ios.js"></script><script src="invoice-export.js?v=9"></script></body></html>
+</script><script src="cloud-config.js?v=14"></script><script src="cloud-auth.js?v=19"></script><script src="team-invoices.js?v=19"></script><script src="native-ios.js"></script><script src="invoice-export.js?v=9"></script></body></html>

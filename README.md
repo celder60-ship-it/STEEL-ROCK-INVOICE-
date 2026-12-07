@@ -54,6 +54,21 @@ The manager code can be rotated from the generator at any time. Keep it in a pas
 - Local save, reopen, delete, duplicate, line editing, JSON backup and restore.
 - Shared team invoice list with searching by employee name, customer or invoice number, and read-only access to invoices created by others.
 
+## Corrected historical invoice numbering
+
+A reverse-order upload of 15 existing invoices temporarily assigned the newest invoice the lowest number. On December 6, 2026, the shared database numbering was corrected by **invoice date in chronological order**, without deleting or duplicating invoices:
+
+- **November 16, 2026:** 03959 (earliest in the uploaded set).
+- **December 5, 2026:** 03972.
+- **December 6, 2026:** 03973 (most recent in the uploaded set).
+- **Next shared invoice:** 03974.
+
+The other 12 invoices retain their original work dates and are numbered sequentially between those endpoints. The server sequence was not reset or reused, and invoice version numbers were incremented to protect against stale edits.
+
+Use **Refresh shared invoices** to update synced invoice copies in the phone's **Saved on this device** list. Unsynced local changes and local-only invoices are preserved. If an older invoice is open with unsaved changes, back it up and reopen the corrected invoice from the shared list before editing it again. Once the shared list loads, new blank invoices start at the next available number.
+
+Previously printed or downloaded PDFs/PNGs cannot be renumbered automatically. Export a revised copy if an older invoice was already sent.
+
 ## Offline and data safety
 
 An invoice can be saved locally when offline, but shared team upload and login require internet. If an upload fails, the app keeps the local draft and indicates a pending upload. Signed-in employees can use **Upload local invoices** to move existing records into the team database; new cloud invoice numbers may replace old local numbers.
