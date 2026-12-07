@@ -1,68 +1,57 @@
-# Steel Rock Invoice — Shared Team Invoice Library
+# Steel Rock Invoice — Phone Login & Shared Team Library
 
-Steel Rock Energy Services Ltd. invoice app for iPhone, Android and PC. Every active, signed-in employee can **see the team's shared invoices within the regular invoice app**. There is no separate employer dashboard. Each invoice is attributed to the employee who created it, and **only the original creator can edit/delete their shared invoice**. Others can open it read-only and export PDF/PNG.
+Steel Rock Energy Services Ltd. employee invoice app for iPhone, Android, and computers.
 
-## Install
+## Use the app
 
-**iPhone**: https://celder60-ship-it.github.io/STEEL-ROCK-INVOICE-/
+**iPhone, Android web, PC:** https://celder60-ship-it.github.io/STEEL-ROCK-INVOICE-/
 
-Open in Safari, tap **Share → Add to Home Screen**. Refresh/reopen an existing installation to get this update. No Apple signing needed for the Home Screen version.
+On iPhone Safari: **Share → Add to Home Screen**. Installable Android APK builds and unsigned native iPhone IPA are under GitHub Actions. The native IPA still needs Apple signing.
 
-**Android**: Download the latest **Steel-Rock-Invoice-APK** from GitHub Actions → Build Android APK. The native APK permits HTTPS communication only with the configured Steel Rock Supabase Auth/REST endpoints; the normal editor works offline.
+The app does **not** have a separate employer dashboard.
 
-**Unsigned native iPhone app**: GitHub Actions → Build Steel Rock iPhone IPA (unsigned). The IPA requires Apple signing before installation on a device.
+## Phone number and SMS sign-in
 
-## Shared Team Invoices
+The shared-invoice login uses **mobile phone number + a six-digit text message code**, without requiring an email address or password.
 
-1. Have the company add each employee's email/password account to Supabase Authentication and create an active `invoice_profiles` record with their real name. New accounts cannot be created or assigned roles automatically from the employee web page.
-2. In the invoice app, go to **SHARED TEAM INVOICES**, sign in with your employee account, and tap **Refresh shared invoices**.
-3. The shared list shows the employee name, customer and invoice number. Search by employee, customer, or number.
-4. **Save invoice** stores the editable record locally and attempts a cloud save. Newly uploaded invoices receive server-assigned unique sequential numbers. The cloud library is shared with the whole authorized team.
-5. **Upload local invoices** is available to explicitly migrate older phone-only invoices. It asks for confirmation and uploads them under the currently signed-in employee name. Any previous local invoice numbers may be replaced with globally unique ones.
-6. When not connected, **Save invoice** keeps a local record. A failed upload shows **pending** and can be retried. The shared list itself requires an active account and a connection.
-7. Other employees' invoices are view-only; PDF, PNG and Print remain available. The creator can edit/delete their invoice. Concurrent edits are checked by record version so a stale copy will not silently overwrite a newer one.
+1. An administrator first approves the employee's **name and mobile number** in `private.steel_rock_phone_allowlist` in the secure Supabase database. Phone numbers must be in E.164 international format (e.g. Canadian `+1...`).
+2. The employee opens **SHARED TEAM INVOICES**, enters their mobile number, and taps **Text me a sign-in code**.
+3. Supabase sends a one-time verification code if **Phone authentication and an SMS provider** are enabled.
+4. The employee enters the six-digit code and taps **Verify & sign in**. After Supabase confirms the phone number, the server activates the employee's own profile **only if the number was preapproved**.
+5. Authorized employees see the shared invoice library and can save their invoices to it. Others' invoices can be viewed, printed or exported, but only the creator can edit/delete their own invoices.
 
-## Security and initial setup status
+Approval is verified by a database trigger and RLS. Public signup or proving control of a random phone number **does not** grant team access.
 
-Supabase project: **Steel Rock Invoice**, region **Canada Central**, id `snubtbbtvrxkpqxzydva`. The application uses a **publishable public key**, never a service-role key. The database has **RLS enabled**, a profile allowlist, shared **SELECT for active employees**, and creator-only **UPDATE/DELETE** policies. No anonymous access to invoices. **No employer-specific page** exists.
+### SMS provider configuration required
 
-**Important: No employee Auth accounts or profiles had been created at the last verification**, so actual sharing will become operational only after the company's authorized employee email accounts are invited/created and matched to profiles. The application does not expose all invoices to anyone who merely has the public link. For new employees, create Auth user records in Supabase Auth → Users and assign matching profile rows in the SQL editor:
+Phone sign-in requires additional account setup, which is **not completed by changing the app code**:
 
-```sql
-insert into public.invoice_profiles(user_id,display_name,role,active)
-values ('EMPLOYEE_AUTH_UUID', 'Employee Full Name', 'employee', true);
-```
+- Open [Supabase Authentication → Providers](https://supabase.com/dashboard/project/snubtbbtvrxkpqxzydva/auth/providers), select **Phone**, and enable it.
+- Connect a supported SMS provider such as **Twilio, MessageBird or Vonage**, supplying its credentials only in Supabase's private Dashboard settings. **Never publish SMS credentials or service-role keys in GitHub or the mobile app.**
+- Set appropriate SMS sending quotas, rate limits and CAPTCHA to reduce abuse and SMS charges. Provider SMS delivery **can have charges**. Confirm the provider's terms and costs before enabling.
+- Approve employee numbers privately in `private.steel_rock_phone_allowlist`. See the example in [supabase/phone_otp_employee_access.sql](supabase/phone_otp_employee_access.sql). No real phone numbers are committed to this repository.
 
-Replace the sample UUID/name with real values. Do not use an unverified account or post a shared staff password. Disable public self-signup if not needed, and use individual employee credentials. The database rules are in `supabase/team_shared_invoice_access.sql` and were applied to the live project.
+**Current rollout status:** The app and database have phone-OTP code and the verified-number approval mechanism, but at the last check there were **zero approved phone numbers and zero Auth users**. The previously prepared email invitation was retired. Live text-message delivery has **not been verified** and requires a configured SMS provider and approved real employee number. Automated OTP tests use simulated server responses; they do not send SMS.
 
-## Invoice functionality preserved
+### Shared invoice saving
 
-- Original editable Steel Rock invoice layout, logo and pumpjack watermark.
-- Employee name on each saved invoice bubble, retained with the invoice and in JSON backups.
-- **5% GST, no PST**, and the automatic 15% fuel surcharge.
-- Individual invoice line removal, totals, duplicate, save, local backup, restore.
-- Letter-size PDF export, high-resolution PNG image export, print.
-- iPhone **Save Image / Photos** workflow via share sheet and long-press fallback.
+- Press **Save invoice** when signed in to store it locally and attempt a shared cloud save.
+- Newly uploaded invoices get a unique sequence number from the server.
+- Press **Refresh shared invoices** to retrieve teammates' invoices. The shared list is searchable by employee, customer and invoice number.
+- The **Upload local invoices** button migrates older saved invoices after a confirmation prompt. Old local numbers may be replaced by server-assigned numbers.
+- If disconnected or the SMS service is not configured, the local invoice editor remains usable. Saved invoices are stored in the current phone's local storage and **are not automatically shared** until a successful cloud upload.
+
+## Retained invoice features
+
+- Original Steel Rock invoice print layout, logo and pumpjack watermark.
+- **Employee name** on each saved invoice bubble.
+- **5% GST instead of PST**, plus automatic 15% fuel surcharge.
+- Editable invoice lines, customer/site details, print, save, duplicate and delete.
+- Letter-size PDF export, high-resolution PNG image, iPhone Share / Save to Photos.
+- Local JSON backup and restore.
 
 ## Data safety
 
-Do not clear phone storage or uninstall before exporting a JSON backup. Prior local invoices remain on each device until you choose to upload them. Importing a JSON backup replaces local records, so export existing data first. The cloud database isn't a replacement for a business backup policy; keep regular backups.
+Invoices are still cached locally on the phone, even if syncing is temporarily unavailable. Back up before deleting the app, changing phones or clearing Safari data. Do not share phone OTPs with coworkers or administrators.
 
-Previously removed employer-dashboard files stay removed. This release adds only the secure shared library **inside** the main invoice app. The independent Timesheet app is unchanged.
-
-
-## Approved employee invitations
-
-Invitations are approved in the **private** Supabase staff-invites table, not in public GitHub source code. The first employee's name and address have been pre-approved directly in the database. Only a **Supabase Auth Admin invitation** followed by **verified email acceptance** creates an active employee profile. Public signups cannot claim a reserved team email.
-
-### One-time administrator steps
-
-1. Open [Supabase Authentication URL Configuration](https://supabase.com/dashboard/project/snubtbbtvrxkpqxzydva/auth/url-configuration) and set the **Site URL** to https://celder60-ship-it.github.io/STEEL-ROCK-INVOICE-/ . Allow the same URL in the redirect list. The invitation must redirect to the **web app**, not the default localhost URL.
-2. Go to [Supabase Authentication → Users](https://supabase.com/dashboard/project/snubtbbtvrxkpqxzydva/auth/users) → **Add user** → **Send invitation**. Enter the previously approved employee email address. Supabase sends the invitation email.
-3. The employee opens the invitation email link. It confirms their email and opens the Steel Rock web app. The app recognizes the invitation URL, removes the sensitive token from the address bar, and asks for a private password of at least 12 characters.
-4. After password setup, the authorized employee name appears automatically and team invoice sharing becomes accessible.
-5. For additional staff, preapprove each person's actual name and email in the private table, then send them their own Auth invitation. Do not share login credentials.
-
-**Current state:** The first employee's invitation is prepared, but no Auth user has yet been created and no invitation email has been sent. An approved email is not an active login until the invite is sent and accepted.
-
-The onboarding SQL is in supabase/employee_invitation_onboarding.sql (which does not publish any staff email address). Authentication invitation and password setup are tested with a simulated browser flow; actual email delivery requires correct Supabase Auth settings and email service.
+The independent **Timesheet** app is unchanged. The separate **Employer Dashboard** remains removed.
