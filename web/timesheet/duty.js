@@ -2,7 +2,39 @@
 (function(){
  'use strict';
  const core=window.SteelRockDutyCore, get=id=>document.getElementById(id);
- if(!core||!get('dutyPanel'))return;
+ if(!core)return;
+ // The old editor has been removed from the timesheet. Keep its storage adapter
+ // so the one-tap tracker can continue recording and older entries remain safe.
+ if(!get('dutyPanel')){
+   const KEY='steel-rock-duty-v1';
+   window.SteelRockDutyLog={
+     appendQuickPeriods(periods){
+       if(!Array.isArray(periods)||periods.some(row=>!core.valid(row)))
+         return {ok:false,error:'Invalid duty period. Please review the time entered.'};
+       if(!periods.length)return {ok:true};
+       let saved;
+       try{
+         const raw=localStorage.getItem(KEY);
+         saved=raw?JSON.parse(raw):{entries:[]};
+         if(!saved||!core.validBackup(saved.entries))
+           return {ok:false,error:'Existing duty records are invalid. No entries were changed.'};
+       }catch{
+         return {ok:false,error:'Existing duty records could not be read. No entries were changed.'};
+       }
+       const next=[...saved.entries,...periods];
+       if(!core.validBackup(next))
+         return {ok:false,error:'A saved duty period overlaps this timer. No entries were changed.'};
+       try{
+         localStorage.setItem(KEY,JSON.stringify({...saved,entries:next}));
+         return {ok:true};
+       }catch{
+         return {ok:false,error:'Could not save the duty period. Check device storage.'};
+       }
+     },
+     refresh(){}
+   };
+   return;
+ }
  const KEY='steel-rock-duty-v1';
  const endTime=get('dutyEnd'),endMidnight=get('dutyEndMidnight'),endPicker=get('dutyEndPick');
  function syncEndPicker(){
