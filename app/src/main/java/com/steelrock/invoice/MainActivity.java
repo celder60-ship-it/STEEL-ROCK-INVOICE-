@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
                 String host = uri.getHost();
                 String remotePath = uri.getPath();
                 if ("https".equals(uri.getScheme()) && host != null &&
-                    host.endsWith(".supabase.co") &&
+                    host.endsWith(".supabase.co") && remotePath != null &&
                     (remotePath.startsWith("/auth/v1/") || remotePath.startsWith("/rest/v1/"))) {
                     return null;
                 }
