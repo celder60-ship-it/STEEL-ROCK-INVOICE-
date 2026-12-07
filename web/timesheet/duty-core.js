@@ -51,6 +51,29 @@
   }
   function clock(n){return n===1440?'24:00':pad(Math.floor(n/60))+':'+pad(n%60)}
   function hours(n){return Math.floor(n/60)+'h '+pad(n%60)+'m'}
+  // Split a one-tap duty interval into midnight-bounded daily records.
+  // Store timestamps as instants, but display and log local clock times.
+  function quickSegments(employee,status,startIso,endIso,prefix='quick'){
+    if(typeof employee!=='string'||!employee.trim()||!STATUSES.includes(status))throw Error('Invalid quick duty status');
+    const from=new Date(startIso),to=new Date(endIso);
+    if(!Number.isFinite(from.getTime())||!Number.isFinite(to.getTime())||to<from)throw Error('Invalid quick duty interval');
+    if(to-from>366*86400000)throw Error('Duty interval too long; correct the active timer');
+    const parts=[];let cursor=new Date(from),index=0;
+    while(cursor<to){
+      const midnight=new Date(cursor.getFullYear(),cursor.getMonth(),cursor.getDate()+1);
+      const stop=new Date(Math.min(to.getTime(),midnight.getTime()));
+      const day=cursor.getFullYear()+'-'+pad(cursor.getMonth()+1)+'-'+pad(cursor.getDate());
+      const start=pad(cursor.getHours())+':'+pad(cursor.getMinutes());
+      const end=stop.getTime()===midnight.getTime()?'24:00':pad(stop.getHours())+':'+pad(stop.getMinutes());
+      const row={id:prefix+'-'+index++,employee:employee.trim(),date:day,status,start,end,note:'One-tap duty tracker'};
+      if(row.start!==row.end){
+        if(!valid(row))throw Error('Clock transition needs manual correction; check daylight saving time');
+        parts.push(row);
+      }
+      cursor=stop;
+    }
+    return parts;
+  }
   function validBackup(rows){
     if(!Array.isArray(rows))return false;
     const ids=new Set();
@@ -62,5 +85,5 @@
     }
     return true;
   }
-  return {STATUSES,display,minutes,validDate,valid,sameEmployee,overlap,list,daily,gaps,clock,hours,validBackup};
+  return {STATUSES,display,minutes,validDate,valid,sameEmployee,overlap,list,daily,gaps,clock,hours,quickSegments,validBackup};
 });
