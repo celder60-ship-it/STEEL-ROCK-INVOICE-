@@ -133,9 +133,32 @@
    const count=teamRows.filter(row=>row.created_by===userId).length;
    el.textContent=count+' shared invoice'+(count===1?'':'s');
  }
+ // Counts reflect saved invoices only: shared records created by this employee,
+ // plus distinct local-only invoices. Drafts and colleagues' invoices are excluded.
+ function updateDashboard(){
+   const userId=cloud.user?.id,profile=cloud.profile;
+   if(!userId||!profile)return;
+   const ownShared=teamRows.filter(row=>row.created_by===userId);
+   const localOnly=db.invoices.filter(i=>
+     !i.cloudId&&String(i.employeeName||'').trim().toLocaleLowerCase()===
+       String(profile.display_name||'').trim().toLocaleLowerCase());
+   const month=new Date();
+   const currentMonth=String(month.getFullYear())+'-'+String(month.getMonth()+1).padStart(2,'0');
+   const monthCount=ownShared.filter(row=>String(row.data?.date||'').slice(0,7)===currentMonth).length+
+     localOnly.filter(i=>String(i.date||'').slice(0,7)===currentMonth).length;
+   const set=(id,value)=>{const el=$(id);if(el)el.textContent=String(value)};
+   set('myInvoiceTotal',ownShared.length+localOnly.length);
+   set('mySharedTotal',ownShared.length);
+   set('myMonthTotal',monthCount);
+   set('dashboardStatus',localOnly.length?
+     localOnly.length+' local-only invoice'+(localOnly.length===1?'':'s')+' included. Team invoices refresh from the shared library.':
+     'Totals are based on saved shared invoices; unsaved drafts are excluded.');
+ }
+ window.SteelRockDashboard={refresh:updateDashboard};
  function showTeam(){
    renderEmployeeBubbles();
    updateMenuInvoiceCount();
+   updateDashboard();
    list.replaceChildren();
    const query=$('teamSearch').value.trim().toLowerCase();
    const scoped=selectedEmployee===null?teamRows:teamRows.filter(row=>row.created_by===selectedEmployee);
