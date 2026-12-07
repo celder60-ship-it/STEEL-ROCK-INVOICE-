@@ -1,4 +1,4 @@
-const KEY='steel-rock-timesheet-static-v3';
+const KEY='steel-rock-timesheet-static-v4';
 const files=['./','./index.html','./app.js','./duty-core.js','./duty.js','./export.js','./manifest.webmanifest','./icon.svg'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(KEY).then(c=>c.addAll(files)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('steel-rock-timesheet-static-')&&k!==KEY).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
