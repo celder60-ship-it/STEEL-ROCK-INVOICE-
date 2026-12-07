@@ -130,7 +130,7 @@ begin
   end if;
 
   NEW.updated_at := now();
-  NEW.data := (coalesce(NEW.data,'{}'::jsonb) - 'cloudId' - 'cloudVersion' - 'cloudSyncedAt')
+  NEW.data := (coalesce(NEW.data,'{}'::jsonb) - 'cloudId' - 'cloudVersion' - 'cloudSyncedAt' - 'cloudSyncPending')
     || jsonb_build_object('number',NEW.invoice_number,'employeeName',NEW.employee_name);
 
   return NEW;
