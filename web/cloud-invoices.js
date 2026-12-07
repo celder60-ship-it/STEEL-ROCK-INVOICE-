@@ -33,7 +33,7 @@
   function merge(row,{force=false}={}){
     const inv=cloud.normalize(row);
     if(!inv.id||typeof inv.id!=='string')inv.id=row.id;
-    const idx=db.invoices.findIndex(i=>i.cloudId===row.id);
+    const idx=db.invoices.findIndex(i=>i.cloudId===row.id || i.id===inv.id);
     if(idx>=0&&db.invoices[idx].cloudSyncPending&&!force)return db.invoices[idx];
     if(idx>=0)db.invoices[idx]=inv;
     else db.invoices.unshift(inv);
