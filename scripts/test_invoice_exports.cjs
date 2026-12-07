@@ -32,6 +32,7 @@ async function main(){
   assert.match(await page.locator('#toast').innerText(),/Enter the employee name/);
   assert.equal(await page.locator('#saved button').count(),0);
   await page.locator('#menuToggle').click();
+  await page.locator('#menuFolders > summary').click();
   await page.locator('#employee-name').fill('Test Employee');
   await page.locator('#menuClose').click();
   await page.locator('[data-f=number]').fill('90001');
