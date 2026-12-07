@@ -118,6 +118,8 @@
    if(!employee()){get('dutyError').textContent='Enter employee name before printing';return}
    const t=core.daily(db.entries,employee(),date());
    if(!t.complete&&!confirm('Only '+core.hours(t.accounted)+' are recorded. Print an incomplete 24-hour log?'))return;
+   document.body.classList.add('duty-print');
+   window.addEventListener('afterprint',()=>document.body.classList.remove('duty-print'),{once:true});
    window.print();
  };
  get('dutyDate').value=(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')})();
