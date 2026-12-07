@@ -1,5 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
+process.env.TZ='UTC';
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const core=require('../web/timesheet/duty-core.js');
 const employee='Test Driver',date='2026-12-06';
@@ -23,6 +24,14 @@ assert.equal(core.overlap(rows[0],rows[1]),false,'Touching segments are not over
 assert.equal(core.overlap(rows[1],{...rows[1],id:'duplicate',start:'11:00',end:'12:30'}),true);
 assert.equal(core.validBackup([...rows,{...rows[1],id:'duplicate',start:'11:00'}]),false,'Reject overlapping backups');
 assert.deepEqual(core.gaps(rows.slice(0,3),employee,date),[[1080,1440]]);
+// Quick status transitions create valid log periods across midnight.
+const parts=core.quickSegments(employee,'driving','2026-12-06T23:58:00.000Z','2026-12-07T00:02:00.000Z','case');
+assert.deepEqual(parts.map(r=>[r.date,r.start,r.end,r.status]),[
+  ['2026-12-06','23:58','24:00','driving'],
+  ['2026-12-07','00:00','00:02','driving']
+]);
+assert.equal(core.quickSegments(employee,'off','2026-12-06T12:00:00.000Z','2026-12-06T12:00:50.000Z').length,0,
+  'Subminute periods are not falsely rounded into paid time');
 const {chromium}=require('playwright');
 (async()=>{
   const root=path.resolve(__dirname,'../web/timesheet');
@@ -82,7 +91,31 @@ const {chromium}=require('playwright');
     await page.locator('#dutyDate').fill(date);
     assert.equal(await page.locator('#dutyEntries .duty-entry').count(),4,'Saved status log restored after reload');
     assert.equal(await page.locator('#dutyComplete').textContent(),'All 24 hours accounted for');
+    // Main screen offers one-tap duty controls with saved live status.
+    assert.equal(await page.locator('#quickPanel').isVisible(),true);
+    assert.equal(await page.locator('main > section').first().getAttribute('id'),'quickPanel','Quick actions come first');
+    await page.evaluate((employee)=>{
+      localStorage.setItem('steel-rock-quick-duty-active-v1',JSON.stringify({
+        employee,status:'driving',since:new Date(Date.now()-3*60000).toISOString()
+      }));
+    },employee);
+    await page.reload();
+    assert.equal(await page.locator('#quickCurrent').textContent(),'Driving','Active duty state survives reload');
+    assert.equal(await page.locator('[data-quick-status="driving"]').getAttribute('aria-pressed'),'true');
+    await page.locator('[data-quick-status="on"]').click();
+    assert.equal(await page.locator('#quickCurrent').textContent(),'On duty');
+    let snapshot=await page.evaluate(()=>JSON.parse(localStorage.getItem('steel-rock-duty-v1')).entries);
+    assert.ok(snapshot.some(r=>r.note==='One-tap duty tracker'&&r.status==='driving'),'Ending drive automatically saves the period');
+    assert.ok(snapshot.filter(r=>r.date===date).length===4,'Original manually entered records are preserved');
+    await page.locator('[data-quick-status="off"]').click();
+    assert.equal(await page.locator('#quickCurrent').textContent(),'Off duty');
+    const worked=await page.locator('#quickWorked').textContent();
+    await page.waitForTimeout(1200);
+    assert.equal(await page.locator('#quickWorked').textContent(),worked,'Off duty does not accrue worked hours');
+    await page.reload();
+    assert.equal(await page.locator('#quickCurrent').textContent(),'Off duty','Off duty resumes after reload');
+    assert.equal(await page.locator('#quickEmployee').getAttribute('readonly'),'','Employee name is fixed during active timer');
     assert.equal(errors.length,0,errors.join('\n'));
-    console.log('24-hour duty timeline, overlap protection, status totals, mobile UI and CSV export passed');
+    console.log('24-hour duty log, quick status switching, midnight rollover, restart persistence and off-duty exclusion passed');
   }finally{if(browser)await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
