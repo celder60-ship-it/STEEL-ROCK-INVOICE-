@@ -20,7 +20,7 @@
    }
    $('employee-name').readOnly=Boolean(cloud.profile)||viewOnly;
    // A colleague's invoice remains printable/exportable even when not editable.
-   if(viewOnly)$('#status').textContent='Team invoice · view only · original employee can edit';
+   if(viewOnly)$('status').textContent='Team invoice · view only · original employee can edit';
  }
  window.steelRockTeamReadOnly=lockEditor;
  function setup(){
