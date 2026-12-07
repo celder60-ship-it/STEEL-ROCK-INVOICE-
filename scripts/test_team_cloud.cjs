@@ -80,7 +80,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   });
   const page=await context.newPage();
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  page.on('dialog',async d=>{await d.accept()});
+  page.on('dialog',async d=>{await d.accept(d.type()==='prompt'?'Boiler service':undefined)});
   await page.goto(rootUrl+'/');
   assert.equal(await page.locator('#teamLogin').isVisible(),true);
   assert.equal(await page.locator('#cloudPanel,#employerLink').count(),0);
