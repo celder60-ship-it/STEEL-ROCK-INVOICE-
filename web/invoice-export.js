@@ -58,6 +58,14 @@
     ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
     const logo=document.querySelector('.logo-crop img'),wm=document.querySelector('.watermark');
     const [hasLogo,hasWatermark]=await Promise.all([imageReady(logo),imageReady(wm)]);
+    // Watermark is anchored to the Letter page, not to changing line-item rows.
+    if(hasWatermark){
+      ctx.save();ctx.translate(W/2,H/2);ctx.rotate(-12*Math.PI/180);
+      ctx.globalAlpha=.08;
+      const iw=W*.78,ih=iw*wm.naturalHeight/wm.naturalWidth;
+      ctx.drawImage(wm,-iw/2,-ih/2,iw,ih);
+      ctx.restore();
+    }
     ctx.strokeStyle='#111';ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(26,26);ctx.lineTo(26,766);ctx.stroke();
     ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(30,26);ctx.lineTo(30,766);ctx.stroke();
     ctx.save();ctx.translate(18,441);ctx.rotate(-Math.PI/2);ctx.fillStyle='#fff';ctx.fillRect(-99,-11,198,15);
@@ -110,11 +118,6 @@
     const spare=Math.max(0,available-heights.reduce((a,b)=>a+b,0));
     const extra=rows.length?Math.min(4,spare/rows.length):0;
     heights=heights.map(h=>h+extra);
-    if(hasWatermark&&rows.length){
-      ctx.save();ctx.beginPath();ctx.rect(left,bodyY,width,available);ctx.clip();ctx.translate(left+width/2,bodyY+available/2);ctx.rotate(-12*Math.PI/180);
-      ctx.globalAlpha=.08;const iw=width*.77,ih=iw*wm.naturalHeight/wm.naturalWidth;
-      ctx.drawImage(wm,-iw/2,-ih/2,iw,ih);ctx.restore();
-    }
     ctx.fillStyle='#171717';ctx.fillRect(left,tableY,width,headH);
     const headings=['QUANTITY','DESCRIPTION','PRICE','UNIT','AMOUNT'];
     headings.forEach((title,i)=>{
