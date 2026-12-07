@@ -33,5 +33,7 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ./web
+      - name: Allow uploaded Pages artifact to become available
+        run: sleep 10
       - id: deploy
         uses: actions/deploy-pages@v4
