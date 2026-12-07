@@ -8,7 +8,7 @@
  if(!cloud)return;
  const $=id=>document.getElementById(id);
  const status=$('teamStatus'),list=$('teamList');
- let teamRows=[],busy=false;
+ let teamRows=[],busy=false,codeRequested=false,lastSentAt=0,requestedNumber='';
  const mine=inv=>Boolean(cloud.profile&&cloud.user?.id&&inv.cloudOwnerId===cloud.user.id);
  const readonly=()=>Boolean(current.cloudId&&!mine(current));
  function tell(message){status.textContent=message}
@@ -24,12 +24,12 @@
  }
  window.steelRockTeamReadOnly=lockEditor;
  function setup(){
-   const invite=cloud.needsInvitePassword;
-   const active=Boolean(cloud.profile)&&!invite;
-   $('teamLogin').hidden=active||invite;
-   $('teamInviteSetup').hidden=!invite;
+   const active=Boolean(cloud.profile);
+   $('teamLogin').hidden=active||codeRequested;
+   $('teamVerify').hidden=active||!codeRequested;
    $('teamAccount').hidden=!active;
    if(active){
+     codeRequested=false;
      $('teamIdentity').textContent='Signed in: '+cloud.profile.display_name;
      if(!current.cloudId&&!String(current.employeeName||'').trim()){
        current.employeeName=cloud.profile.display_name;
@@ -38,9 +38,9 @@
        persist();
      }
      tell('Shared invoice library connected.');
-   }else if(invite){
-     tell('Email invitation verified. Choose your new password to activate team access.');
-   }else tell('Sign in with your Steel Rock employee account to see everyone’s saved invoices.');
+   }else if(codeRequested){
+     tell('Enter the six-digit code sent to your mobile phone.');
+   }else tell('Sign in with your approved mobile number to see everyone’s shared invoices.');
    lockEditor();
  }
  function savedLocal(inv){
@@ -149,33 +149,57 @@
    if(cloud.profile)current.employeeName=cloud.profile.display_name;
    render();persist();
  };
- $('teamInviteSetup').onsubmit=async e=>{
+ async function requestCode(){
+   if(busy)return;
+   if(Date.now()-lastSentAt<60000){
+     tell('Please allow at least 60 seconds between SMS code requests.');
+     return;
+   }
+   busy=true;
+   const send=$('teamLogin').querySelector('button');
+   const retry=$('teamSendAgain');
+   send.disabled=true;retry.disabled=true;
+   tell('Requesting your SMS code…');
+   try{
+     requestedNumber=await cloud.requestPhoneCode($('teamPhone').value);
+     lastSentAt=Date.now();
+     codeRequested=true;
+     $('teamSentNumber').textContent=requestedNumber.replace(/.(?=.{4})/g,'•');
+     $('teamCode').value='';
+     setup();
+     $('teamCode').focus();
+   }catch(error){
+     tell('Unable to send SMS: '+error.message+'. Ask the administrator to enable Phone authentication and an SMS provider.');
+   }finally{busy=false;send.disabled=false;retry.disabled=false}
+ }
+ $('teamLogin').onsubmit=e=>{e.preventDefault();requestCode()};
+ $('teamVerify').onsubmit=async e=>{
    e.preventDefault();
    if(busy)return;
-   const password=$('teamInvitePassword').value;
-   if(password!==$('teamInviteConfirm').value){tell('Passwords do not match. Try again.');return}
-   busy=true;const btn=$('teamInviteSetup').querySelector('button');btn.disabled=true;
-   tell('Activating your employee account…');
+   busy=true;
+   const button=$('teamVerify').querySelector('button[type=submit]');
+   button.disabled=true;
+   tell('Verifying SMS code…');
    try{
-     await cloud.finishInvitation(password);
-     $('teamInvitePassword').value='';
-     $('teamInviteConfirm').value='';
-     setup();await refresh();
-     toast('Your employee account is activated.');
-   }catch(error){tell('Account setup failed: '+error.message)}
-   finally{busy=false;btn.disabled=false}
+     await cloud.verifyPhoneCode($('teamCode').value);
+     codeRequested=false;requestedNumber='';
+     $('teamCode').value='';
+     setup();
+     await refresh();
+     toast('Phone verified. Team invoices are available.');
+   }catch(error){
+     if(error.message.includes('not approved')){
+       codeRequested=false;requestedNumber='';
+       setup();
+     }
+     tell('Could not sign in: '+error.message);
+   }finally{busy=false;button.disabled=false}
  };
- $('teamLogin').onsubmit=async e=>{
-   e.preventDefault();
-   if(busy)return;busy=true;
-   const btn=$('teamLogin').querySelector('button');btn.disabled=true;
-   tell('Signing in…');
-   try{
-     await cloud.signIn($('teamEmail').value.trim(),$('teamPassword').value);
-     $('teamPassword').value='';
-     setup();await refresh();
-   }catch(error){tell('Sign-in failed: '+error.message)}
-   finally{busy=false;btn.disabled=false}
+ $('teamSendAgain').onclick=()=>requestCode();
+ $('teamUseOtherPhone').onclick=()=>{
+   codeRequested=false;requestedNumber='';
+   $('teamCode').value='';
+   setup();
  };
  $('teamRefresh').onclick=refresh;
  $('teamSearch').oninput=showTeam;
@@ -214,11 +238,6 @@
    if(!cloud.configured){
      $('teamLogin').hidden=true;
      tell('Team service has not been configured. Local invoices continue working.');
-     return;
-   }
-   const fromInvite=await cloud.acceptInvitationFromUrl();
-   if(fromInvite||cloud.needsInvitePassword){
-     setup();
      return;
    }
    await cloud.restore();
