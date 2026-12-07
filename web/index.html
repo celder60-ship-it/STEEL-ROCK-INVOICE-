@@ -131,6 +131,7 @@ aside{background:#f9f9f9}
     <div id="teamEmployeeBubbles" class="employee-bubbles" role="group" aria-label="Choose an employee to view invoices"></div>
     <label>Find shared invoice<input id="teamSearch" type="search" placeholder="Employee, customer, invoice number" autocomplete="off"></label>
     <p id="teamCount" class="hint"></p>
+    <p id="teamDateOrder" class="hint" aria-live="polite">Sorted by invoice date · oldest first</p>
     <div id="teamList" class="saved"></div>
   </div>
 </section>
@@ -151,7 +152,18 @@ function totals(inv=current){const subtotal=inv.rows.reduce((s,r,i)=>s+lineCents
 function calc(){syncFuel();const t=totals();$('#subtotal').textContent=money(t.subtotal);$('#gsttotal').textContent=money(t.gst);$('#total').textContent=money(t.total);$$('[data-amount]').forEach(e=>{const r=current.rows[+e.dataset.amount];e.textContent=r.qty!==''&&r.price!==''?money(lineCents(current,+e.dataset.amount)/100):''})}
 function renderRows(){if(!Array.isArray(current.rows))current.rows=[];$('#rows').innerHTML=current.rows.map((r,i)=>`<tr><td class="row-action"><button type="button" class="remove" aria-label="Delete line ${i+1}" title="Delete line ${i+1}" data-remove="${i}">×</button></td><td><input aria-label="Quantity line ${i+1}" type="number" min="0" step="any" data-i="${i}" data-r="qty" value="${esc(r.qty)}"></td><td class="desc"><textarea aria-label="Description line ${i+1}" rows="1" data-i="${i}" data-r="description" placeholder="Describe the work or item">${esc(r.description)}</textarea></td><td><input aria-label="Price line ${i+1}" type="number" step=".01" data-i="${i}" data-r="price" value="${esc(r.price)}"></td><td class="desc"><input aria-label="Unit line ${i+1}" data-i="${i}" data-r="unit" value="${esc(r.unit)}"></td><td class="amount" data-amount="${i}"></td></tr>`).join('');$('#line-count').textContent=current.rows.length+' line'+(current.rows.length===1?'':'s');calc();resize()}
 function resize(){$$('textarea').forEach(t=>{t.style.height='auto';t.style.height=t.scrollHeight+'px'})}
-function savedList(){$('#saved').innerHTML=db.invoices.length?db.invoices.map(i=>`<button data-open="${esc(i.id)}">${esc(i.number||'Unnumbered invoice')}<small>${esc(i.customer||'No customer')} · ${money(totals(i).total)}</small><small>Employee: ${esc(i.employeeName||'Unassigned')}</small></button>`).join(''):'<p class="empty">Your saved invoices will appear here.<br>Start with the blank form.</p>'}
+function savedList(){
+  const localDate=i=>/^\d{4}-\d{2}-\d{2}$/.test(String(i.date||''))?i.date:'9999-12-31';
+  const sorted=[...db.invoices].sort((a,b)=>
+    localDate(a).localeCompare(localDate(b))||
+    (Number(a.number||0)-Number(b.number||0))||
+    String(a.id||'').localeCompare(String(b.id||''))
+  );
+  $('#saved').innerHTML=sorted.length?sorted.map(i=>{
+    const state=i.cloudSyncPending?'Pending team upload':i.cloudId?'Shared team copy':'On this device only';
+    return `<button data-open="${esc(i.id)}">${esc(i.number||'Unnumbered invoice')}<small>Date: ${esc(i.date||'Not set')} · ${esc(i.customer||'No customer')} · ${money(totals(i).total)}</small><small>Employee: ${esc(i.employeeName||'Unassigned')} · ${esc(state)}</small></button>`;
+  }).join(''):'<p class="empty">Your saved invoices will appear here. Start with the blank form.</p>';
+}
 function render(){current.gst=5;current.pst=0;$('#employee-name').value=current.employeeName||'';$$('[data-f]').forEach(e=>e.value=current[e.dataset.f]??'');$$('[data-b]').forEach(e=>e.value=current.business[e.dataset.b]||'');renderRows();savedList();if($('#undo-description'))$('#undo-description').hidden=!current.descriptionBeforeCopy;if(window.steelRockTeamReadOnly)window.steelRockTeamReadOnly()}
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='employee-name'){current.employeeName=t.value;db.employeeName=t.value;persist();savedList();}if(t.dataset.f){current[t.dataset.f]=t.value;if(['gst','pst'].includes(t.dataset.f)){current[t.dataset.f]=Math.min(100,Math.max(0,Number(t.value)||0))}calc();persist()}if(t.dataset.b){current.business[t.dataset.b]=t.value;$$(`[data-b="${t.dataset.b}"]`).filter(x=>x!==t).forEach(x=>x.value=t.value);persist()}if(t.dataset.r){current.rows[+t.dataset.i][t.dataset.r]=t.value;if(t.dataset.r==='description'){const row=current.rows[+t.dataset.i];if(+t.dataset.i>0&&/fuel.*15\s*%/i.test(t.value))row.formula='fuel15';else delete row.formula}calc();persist()}if(t.tagName==='TEXTAREA')resize()});
 function deleteLine(index){if(!Number.isInteger(index)||index<0||index>=current.rows.length)return;const row=current.rows[index];const hasData=['qty','description','price','unit'].some(k=>String(row[k]??'').trim()!=='');if(hasData&&!confirm('Delete line '+(index+1)+' and its contents?'))return;current.rows.splice(index,1);renderRows();persist();toast('Line '+(index+1)+' deleted')}
@@ -206,4 +218,4 @@ if (window.InvoiceAndroid) {
   document.querySelector('#backup').onclick=()=>{db.draft=current;InvoiceAndroid.saveBackup(JSON.stringify(db,null,2));};
 }
 if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
-</script><script src="cloud-config.js?v=14"></script><script src="cloud-auth.js?v=19"></script><script src="team-invoices.js?v=19"></script><script src="native-ios.js"></script><script src="invoice-export.js?v=9"></script></body></html>
+</script><script src="cloud-config.js?v=14"></script><script src="cloud-auth.js?v=20"></script><script src="team-invoices.js?v=20"></script><script src="native-ios.js"></script><script src="invoice-export.js?v=9"></script></body></html>
