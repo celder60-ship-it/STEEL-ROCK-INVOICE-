@@ -1,9 +1,7 @@
-/* Supabase project settings (public client configuration, not a secret).
- * Until connected, invoices remain local on each device.
- * Never put a service_role key, password or database connection string here.
- * To activate team sync, enter your project's HTTPS URL and publishable/anon key.
+/* Public client configuration only. Supabase RLS enforces access.
+ * Never place service-role, secret API keys, or passwords in this file.
  */
 window.STEEL_ROCK_CLOUD = {
-  url: '',
-  publishableKey: ''
+  url: 'https://snubtbbtvrxkpqxzydva.supabase.co',
+  publishableKey: 'sb_publishable_ilsdVHxFOltXGatmrUu9mw_B9CeMiSY'
 };
