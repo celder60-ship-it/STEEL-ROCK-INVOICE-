@@ -4,6 +4,18 @@
  const core=window.SteelRockDutyCore, get=id=>document.getElementById(id);
  if(!core||!get('dutyPanel'))return;
  const KEY='steel-rock-duty-v1';
+ const endTime=get('dutyEnd'),endMidnight=get('dutyEndMidnight'),endPicker=get('dutyEndPick');
+ function syncEndPicker(){
+   endTime.disabled=endMidnight.checked;
+   endTime.required=!endMidnight.checked;
+   endPicker.disabled=endMidnight.checked;
+ }
+ endMidnight.addEventListener('change',syncEndPicker);
+ endPicker.addEventListener('click',()=>{
+   if(endTime.disabled)return;
+   try{if(typeof endTime.showPicker==='function'){endTime.showPicker();return}}catch(e){}
+   endTime.focus();endTime.click();
+ });
  let db={entries:[]},editing=null;
  try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved&&core.validBackup(saved.entries))db=saved}catch(e){console.warn('Duty log storage could not be read',e)}
  const escapeHtml=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','"':'&quot;'}[ch]));
@@ -66,12 +78,12 @@
  }
  function reset(){
    editing=null;
-   get('dutyForm').reset();get('dutyStart').value='08:00';get('dutyEnd').value='17:00';get('dutyStatus').value='on';
+   get('dutyForm').reset();get('dutyStart').value='08:00';endTime.value='17:00';endMidnight.checked=false;syncEndPicker();get('dutyStatus').value='on';
    get('dutySave').textContent='Save duty period';get('dutyCancel').hidden=true;get('dutyError').textContent='';
  }
  function edit(row){
    editing=row.id;
-   get('dutyStatus').value=row.status;get('dutyStart').value=row.start;get('dutyEnd').value=row.end;get('dutyNote').value=row.note||'';
+   get('dutyStatus').value=row.status;get('dutyStart').value=row.start;endMidnight.checked=row.end==='24:00';endTime.value=endMidnight.checked?'17:00':row.end;syncEndPicker();get('dutyNote').value=row.note||'';
    get('dutySave').textContent='Update duty period';get('dutyCancel').hidden=false;
    get('dutyPanel').scrollIntoView({behavior:'smooth',block:'start'});
  }
@@ -80,7 +92,7 @@
    if(!employee()){error.textContent='Enter an employee name in the timesheet above first.';get('employee').focus();return}
    const row={id:editing||crypto.randomUUID?.()||'duty-'+Date.now()+'-'+Math.random().toString(36).slice(2),
      employee:employee(),date:date(),status:get('dutyStatus').value,
-     start:get('dutyStart').value,end:get('dutyEnd').value.trim(),note:get('dutyNote').value.trim()};
+     start:get('dutyStart').value,end:endMidnight.checked?'24:00':endTime.value,note:get('dutyNote').value.trim()};
    if(!core.valid(row)){error.textContent='Enter valid times in one day (00:00–24:00). End must be later than start. Use 24:00 only for midnight at the end of this day.';return}
    if(db.entries.some(old=>old.id!==row.id&&core.overlap(old,row))){
      error.textContent='This duty period overlaps another record. Edit or remove the overlapping period first.';return;

@@ -14,6 +14,12 @@ label{font-size:12px;letter-spacing:.015em;gap:7px;color:#404a55}input,textarea,
 @media(max-width:600px){main{padding:12px 9px 28px}.panel{padding:14px;margin-bottom:12px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.metric strong{font-size:24px}.report-actions button{flex-basis:44%}header img{width:135px}header strong{font-size:16px}.buttons{gap:7px}.buttons button{padding:9px 10px}}
 /* Separate 24-hour status log; original biweekly timesheet remains unchanged. */
 .duty-panel{scroll-margin-top:12px}.duty-panel .section-title{align-items:center}
+.duty-end-field{display:flex;flex-direction:column;gap:7px;min-width:0}
+.duty-end-picker{display:flex;gap:6px;min-width:0}
+.duty-end-picker input{flex:1;min-width:0}
+.duty-end-picker button{flex:0 0 44px;min-height:46px;padding:0;font-size:20px;background:#f9fafb}
+.duty-midnight{display:flex;flex-direction:row;align-items:center;gap:8px;font-size:12px;font-weight:600;letter-spacing:0}
+.duty-midnight input{width:18px;height:18px;min-height:18px;margin:0;accent-color:#1b2128}
 .duty-totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0 10px}
 .duty-totals>div{border:1px solid #d6dde3;padding:12px;border-radius:9px;background:#f7f9fb}
 .duty-totals small{font-size:11px;color:#53616e;display:block}
@@ -64,10 +70,14 @@ label{font-size:12px;letter-spacing:.015em;gap:7px;color:#404a55}input,textarea,
    <div class="fields">
     <label>Status<select id="dutyStatus" required><option value="off">Off duty</option><option value="on">On duty (not driving)</option><option value="driving">Driving</option></select></label>
     <label>Start (24-hour clock)<input id="dutyStart" type="time" required step="60" value="08:00"></label>
-    <label>End (24-hour clock)<input id="dutyEnd" type="text" inputmode="numeric" pattern="(?:[01][0-9]|2[0-3]):[0-5][0-9]|24:00" maxlength="5" required placeholder="17:00 or 24:00" value="17:00"></label>
+    <div class="duty-end-field">
+      <label for="dutyEnd">End (24-hour clock)</label>
+      <div class="duty-end-picker"><input id="dutyEnd" type="time" required step="60" value="17:00"><button type="button" id="dutyEndPick" aria-label="Choose end time" title="Choose end time">▾</button></div>
+      <label class="duty-midnight"><input id="dutyEndMidnight" type="checkbox">End at midnight (24:00)</label>
+    </div>
     <label>Notes (optional)<input id="dutyNote" maxlength="240" placeholder="Location, activity, remarks"></label>
    </div>
-   <p class="hint">For a period crossing midnight, use 24:00 to end the first day, and add a new entry beginning 00:00 the following day. Overlaps are blocked.</p>
+   <p class="hint">Pick the end time using the clock or arrow. For midnight, check End at midnight (24:00) and start a new entry at 00:00 the following day. Overlaps are blocked.</p>
    <p id="dutyError" class="hint error" role="alert"></p>
    <div class="buttons"><button type="submit" id="dutySave" class="primary">Save duty period</button><button type="button" id="dutyCancel" hidden>Cancel edit</button></div>
   </form>

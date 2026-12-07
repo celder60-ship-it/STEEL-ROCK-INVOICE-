@@ -42,17 +42,25 @@ const {chromium}=require('playwright');
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     page.on('dialog',d=>d.accept());
     await page.goto('http://127.0.0.1:'+server.address().port+'/');
+    assert.equal(await page.locator('#dutyEnd').getAttribute('type'),'time','End time uses native time picker');
+    assert.equal(await page.locator('#dutyEndPick').isVisible(),true,'End time has visible picker arrow');
+    assert.equal(await page.locator('#dutyEndMidnight').isVisible(),true,'Midnight remains selectable');
     assert.equal(await page.locator('#dutyPanel').isVisible(),true);
     await page.locator('#employee').fill(employee);
     await page.locator('#dutyDate').fill(date);
     async function add(status,start,end,note){
       await page.locator('#dutyStatus').selectOption(status);
       await page.locator('#dutyStart').fill(start);
-      await page.locator('#dutyEnd').fill(end);
+      if(end==='24:00'){await page.locator('#dutyEndMidnight').check();assert.equal(await page.locator('#dutyEnd').isDisabled(),true)}
+      else{await page.locator('#dutyEndMidnight').uncheck();await page.locator('#dutyEnd').fill(end)}
       await page.locator('#dutyNote').fill(note);
       await page.locator('#dutySave').click();
     }
     for(const x of rows)await add(x.status,x.start,x.end,x.note);
+    await page.locator('#dutyEntries .duty-entry').last().getByRole('button',{name:'Edit'}).click();
+    assert.equal(await page.locator('#dutyEndMidnight').isChecked(),true,'24:00 survives editing');
+    assert.equal(await page.locator('#dutyEnd').isDisabled(),true,'Midnight mode disables the time picker');
+    await page.locator('#dutyCancel').click();
     assert.equal(await page.locator('#dutyEntries .duty-entry').count(),4);
     assert.equal(await page.locator('#dutyOffTotal').textContent(),'14h 00m');
     assert.equal(await page.locator('#dutyOnTotal').textContent(),'6h 00m');
