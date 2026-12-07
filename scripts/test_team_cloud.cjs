@@ -82,6 +82,8 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   page.on('dialog',async d=>{await d.accept(d.type()==='prompt'?'Boiler service':undefined)});
   await page.goto(rootUrl+'/');
+  assert.equal(await page.title(),'Steel Rock');
+  assert.equal(await page.locator('meta[name="application-name"]').getAttribute('content'),'Steel Rock');
   assert.equal(await page.locator('#teamLogin').isVisible(),true);
   assert.equal(await page.locator('#cloudPanel,#employerLink').count(),0);
   assert.equal(await page.locator('#teamEmail,#teamPhone,#teamCode,#teamVerify').count(),0);
@@ -93,6 +95,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   assert.equal(await page.locator('#loginScreen').isVisible(),false);
   assert.equal(await page.locator('.paper').isVisible(),false,'Invoice editor must not appear on opening dashboard');
   assert.equal(await page.locator('header .brand img').getAttribute('src'),'logo-watermark.svg');
+  assert.equal(await page.locator('header .brand span').textContent(),'Steel Rock');
   await page.waitForFunction(()=>document.querySelector('header .brand img')?.naturalWidth>0,undefined,{timeout:12000});
   // A saved employee session must survive a browser reload without re-entering an ID.
   await page.reload();
