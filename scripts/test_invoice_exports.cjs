@@ -59,13 +59,13 @@ async function main(){
   assert.match(await page.locator('#total').innerText(),/1,207\.50/);
   assert.equal(await page.locator('.totals').innerText().then(x=>x.includes('GST 5%')),true);
   await page.locator('#save').click();
-  assert.match(await page.locator('#saved').innerText(),/Employee: Test Employee/);
-  assert.doesNotMatch(await page.locator('#saved').innerText(),/Cloud synced|Sync pending|Local only/);
+  assert.match(await page.locator('#saved').textContent(),/Employee: Test Employee/);
+  assert.doesNotMatch(await page.locator('#saved').textContent(),/Cloud synced|Sync pending|Local only/);
   await page.reload();
   await page.waitForFunction(()=>!document.body.classList.contains('auth-pending'));
   await page.evaluate(()=>{window.SteelRockUI.setAuthenticated(true,'Test Employee');window.SteelRockUI.workspace()});
   assert.equal(await page.locator('#employee-name').inputValue(),'Test Employee');
-  assert.match(await page.locator('#saved').innerText(),/Employee: Test Employee/);
+  assert.match(await page.locator('#saved').textContent(),/Employee: Test Employee/);
   for(const [id,ext] of [['save-pdf','pdf'],['save-image','png']]){
    const pending=page.waitForEvent('download',{timeout:30000});
    await page.locator('#'+id).click();
