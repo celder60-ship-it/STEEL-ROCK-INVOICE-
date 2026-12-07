@@ -153,6 +153,60 @@
    toast(mine(current)?'Your shared invoice is ready to edit.':'Team invoice opened in view-only mode.');
    window.scrollTo({top:0,behavior:'smooth'});
  }
+
+ // Reconcile shared numbering corrections with copies saved on this phone.
+ // Do not overwrite unsent edits, other employees' records, or local-only
+ // invoices. Supabase is authoritative for the numbers of synced invoices.
+ function reconcileSavedInvoiceNumbers(){
+   const owned=new Map(teamRows.filter(row=>row.created_by===cloud.user?.id)
+     .map(row=>[row.id,row]));
+   let changed=false,refreshEditor=false;
+   for(let i=0;i<db.invoices.length;i++){
+     const cached=db.invoices[i],row=cached?.cloudId?owned.get(cached.cloudId):null;
+     if(!row||cached.cloudSyncPending)continue;
+     if(cached.number===row.invoice_number&&Number(cached.cloudVersion)===Number(row.version))continue;
+     if(Number(cached.cloudVersion)>Number(row.version))continue;
+     const pristineOpen=current.cloudId===row.id&&!current.cloudSyncPending&&
+       JSON.stringify(current)===JSON.stringify(cached);
+     const updated=cloud.normalize(row);
+     updated.id=cached.id;
+     db.invoices[i]=updated;
+     changed=true;
+     if(pristineOpen){
+       current=structuredClone(updated);
+       refreshEditor=true;
+     }
+   }
+   const maxSharedNumber=teamRows.reduce((max,row)=>{
+     const n=Number(row.invoice_number);
+     return Number.isSafeInteger(n)&&n>=0?Math.max(max,n):max;
+   },0);
+   if(maxSharedNumber>Number(db.lastTeamInvoiceNumber||0)){
+     db.lastTeamInvoiceNumber=maxSharedNumber;
+     changed=true;
+   }
+   // A completely untouched blank draft may still be using the historic
+   // first-install number (03959). Advance it to the next available number.
+   const blankFields=['date','customer','address','contact','location','po',
+     'soldBy','terms','fob','via','notes'];
+   const untouched=!current.cloudId&&!db.invoices.some(i=>i.id===current.id)&&
+     blankFields.every(k=>!String(current[k]||'').trim())&&
+     Array.isArray(current.rows)&&current.rows.every(r=>r?.formula==='fuel15'||
+       ['qty','description','price','unit'].every(k=>!String(r?.[k]||'').trim()));
+   if(untouched&&/^\d+$/.test(String(current.number||''))){
+     const recommended=nextNumber();
+     if(Number(current.number)<Number(recommended)){
+       current.number=recommended;
+       refreshEditor=true;
+       changed=true;
+     }
+   }
+   if(changed){
+     if(refreshEditor)render();
+     else savedList();
+     persist();
+   }
+ }
  async function refresh(){
    if(!cloud.profile)return;
    tell('Loading employees and shared invoices…');
@@ -163,6 +217,7 @@
      if(invoices.status!=='fulfilled')throw invoices.reason;
      teamRows=invoices.value;
      linkedEmployees=employees.status==='fulfilled'?employees.value:[];
+     reconcileSavedInvoiceNumbers();
      showTeam();
      tell(employees.status==='fulfilled'?
        'Employees and invoices updated · '+new Date().toLocaleTimeString():
