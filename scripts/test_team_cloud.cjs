@@ -88,6 +88,16 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   await page.locator('#teamEmployeeId').fill('SR-ABCDEFG2');
   await page.locator('#teamAccessCode').fill('ABCD-EFGH-JKLM-NPQR-STUV');
   await page.locator('#teamLogin button').click();
+  await page.locator('#welcomeTitle').waitFor({state:'visible',timeout:12000});
+  assert.match(await page.locator('#welcomeTitle').innerText(),/Employee Alpha/);
+  assert.equal(await page.locator('#loginScreen').isVisible(),false);
+  assert.equal(await page.locator('.paper').isVisible(),false,'Invoice editor must not appear on opening dashboard');
+  // A saved employee session must survive a browser reload without re-entering an ID.
+  await page.reload();
+  await page.locator('#welcomeTitle').waitFor({state:'visible',timeout:12000});
+  assert.equal(await page.locator('#loginScreen').isVisible(),false,'Session restored without another login');
+  assert.match(await page.locator('#signedInName').textContent(),/Employee Alpha/);
+  await page.locator('#menuToggle').click();
   await page.locator('#teamList button').first().waitFor({state:'visible',timeout:12000});
   assert.equal(await page.locator('#teamList button').count(),2);
   assert.match(await page.locator('#teamList button').first().innerText(),/03959/);
@@ -123,6 +133,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   assert.equal(await page.locator('[data-f=customer]').isDisabled(),true);
   assert.equal(await page.locator('#save-pdf').isEnabled(),true);
   // Start a new invoice as Alpha; it should upload, not only save locally.
+  await page.locator('#menuToggle').click();
   await page.locator('#new').click();
   await page.locator('[data-f=customer]').fill('New Customer');
   await page.locator('[data-i="0"][data-r=qty]').fill('2');
@@ -132,8 +143,9 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   assert.equal(items.length,3);
   assert.equal(items[0].employee_name,'Employee Alpha');
   assert.equal(items[0].data.customer,'New Customer');
-  assert.match(await page.locator('#saved').innerText(),/Employee: Employee Alpha/);
+  assert.match(await page.locator('#saved').textContent(),/Employee: Employee Alpha/);
   assert.equal(await page.locator('#save').isEnabled(),true);
+  await page.locator('#menuToggle').click();
   await page.locator('#teamSearch').fill('');
   assert.equal(await page.locator('#teamList button').count(),3);
   const alpha=page.locator('#teamEmployeeBubbles button').filter({hasText:'Employee Alpha'});
@@ -148,7 +160,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   items[0].version=2;
   await page.locator('#teamRefresh').click();
   await page.waitForFunction(()=>document.querySelector('#saved')?.textContent.includes('03973'),undefined,{timeout:12000});
-  assert.match(await page.locator('#saved').innerText(),/03973/);
+  assert.match(await page.locator('#saved').textContent(),/03973/);
   assert.equal(await page.locator('#saved button').count(),1,'Cloud refresh must not create duplicate saved invoices');
   assert.match(await page.locator('#teamList button').first().innerText(),/03959/);
   assert.match(await page.locator('#teamList button').last().innerText(),/03973/);
@@ -156,12 +168,16 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   await page.locator('#saved button').filter({hasText:'03973'}).click();
   await page.waitForFunction(()=>document.querySelector('[data-f=number]')?.value==='03973');
   assert.equal(await page.locator('[data-f=customer]').inputValue(),'New Customer');
+  assert.equal(await page.locator('#menuToggle').getAttribute('aria-expanded'),'false','Opening a saved invoice closes the employee folder drawer');
+  await page.locator('#menuToggle').click();
   await page.locator('#new').click();
   assert.equal(await page.locator('[data-f=number]').inputValue(),'03974',
     'New draft must follow the highest shared invoice number');
+  await page.locator('#menuToggle').click();
   await page.locator('#teamSignOut').click();
   await page.locator('#teamLogin').waitFor({state:'visible',timeout:12000});
   assert.equal(await page.locator('#teamLogin').isVisible(),true);
+  assert.equal(await page.locator('.paper').isVisible(),false);
   assert.equal(await page.locator('#teamList button').count(),0);
   assert.equal(await page.locator('#teamEmployeeBubbles button').count(),0,'Employee bubbles clear on sign-out');
   assert.equal(errors.length,0,errors.join('\n'));
