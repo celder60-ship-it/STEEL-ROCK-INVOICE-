@@ -145,6 +145,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   assert.equal(items[0].data.customer,'New Customer');
   assert.match(await page.locator('#saved').innerText(),/Employee: Employee Alpha/);
   assert.equal(await page.locator('#save').isEnabled(),true);
+  await page.locator('#menuToggle').click();
   await page.locator('#teamSearch').fill('');
   assert.equal(await page.locator('#teamList button').count(),3);
   const alpha=page.locator('#teamEmployeeBubbles button').filter({hasText:'Employee Alpha'});
@@ -164,7 +165,6 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   assert.match(await page.locator('#teamList button').first().innerText(),/03959/);
   assert.match(await page.locator('#teamList button').last().innerText(),/03973/);
   assert.match(await page.locator('#teamDateOrder').innerText(),/Nov 16, 2026.*Dec 6, 2026/);
-  await page.locator('#menuToggle').click();
   await page.locator('#saved button').filter({hasText:'03973'}).click();
   await page.waitForFunction(()=>document.querySelector('[data-f=number]')?.value==='03973');
   assert.equal(await page.locator('[data-f=customer]').inputValue(),'New Customer');
