@@ -168,6 +168,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   await page.locator('#saved button').filter({hasText:'03973'}).click();
   await page.waitForFunction(()=>document.querySelector('[data-f=number]')?.value==='03973');
   assert.equal(await page.locator('[data-f=customer]').inputValue(),'New Customer');
+  assert.equal(await page.locator('#menuToggle').getAttribute('aria-expanded'),'false','Opening a saved invoice closes the employee folder drawer');
   await page.locator('#menuToggle').click();
   await page.locator('#new').click();
   assert.equal(await page.locator('[data-f=number]').inputValue(),'03974',
