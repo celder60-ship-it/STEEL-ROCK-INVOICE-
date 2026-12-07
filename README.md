@@ -49,3 +49,20 @@ Replace the sample UUID/name with real values. Do not use an unverified account 
 Do not clear phone storage or uninstall before exporting a JSON backup. Prior local invoices remain on each device until you choose to upload them. Importing a JSON backup replaces local records, so export existing data first. The cloud database isn't a replacement for a business backup policy; keep regular backups.
 
 Previously removed employer-dashboard files stay removed. This release adds only the secure shared library **inside** the main invoice app. The independent Timesheet app is unchanged.
+
+
+## Approved employee invitations
+
+Invitations are approved in the **private** Supabase staff-invites table, not in public GitHub source code. The first employee's name and address have been pre-approved directly in the database. Only a **Supabase Auth Admin invitation** followed by **verified email acceptance** creates an active employee profile. Public signups cannot claim a reserved team email.
+
+### One-time administrator steps
+
+1. Open [Supabase Authentication URL Configuration](https://supabase.com/dashboard/project/snubtbbtvrxkpqxzydva/auth/url-configuration) and set the **Site URL** to https://celder60-ship-it.github.io/STEEL-ROCK-INVOICE-/ . Allow the same URL in the redirect list. The invitation must redirect to the **web app**, not the default localhost URL.
+2. Go to [Supabase Authentication → Users](https://supabase.com/dashboard/project/snubtbbtvrxkpqxzydva/auth/users) → **Add user** → **Send invitation**. Enter the previously approved employee email address. Supabase sends the invitation email.
+3. The employee opens the invitation email link. It confirms their email and opens the Steel Rock web app. The app recognizes the invitation URL, removes the sensitive token from the address bar, and asks for a private password of at least 12 characters.
+4. After password setup, the authorized employee name appears automatically and team invoice sharing becomes accessible.
+5. For additional staff, preapprove each person's actual name and email in the private table, then send them their own Auth invitation. Do not share login credentials.
+
+**Current state:** The first employee's invitation is prepared, but no Auth user has yet been created and no invitation email has been sent. An approved email is not an active login until the invite is sent and accepted.
+
+The onboarding SQL is in supabase/employee_invitation_onboarding.sql (which does not publish any staff email address). Authentication invitation and password setup are tested with a simulated browser flow; actual email delivery requires correct Supabase Auth settings and email service.
