@@ -257,13 +257,60 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)],ke
 try{localStorage.removeItem('steel-rock-cloud-session-v1')}catch(e){}
 let db={business:{name:'STEEL ROCK ENERGY SERVICES LTD.',tax:'831554597RT0001',address:'3801-887 10th Street SW Calgary AB T2P 1P4',email:'steelrockenergyservices@outlook.com',phone:'1-587-437-8777'},invoices:[],draft:null};try{const d=JSON.parse(localStorage.getItem(key));if(d&&Array.isArray(d.invoices))db=d}catch(e){};
 const blankRow=()=>({qty:'',description:'',price:'',unit:''});const uid=()=>globalThis.crypto?.randomUUID?.()||('inv-'+Date.now()+'-'+Math.random().toString(36).slice(2));const money=n=>new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(n);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Per-employee, per-browser defaults. Never change prices on saved invoices when preferences change.
+const prefDefaults={fuelPercent:15,hotelNightlyRate:100,appearance:'light'};
+let preferences={...prefDefaults};
+const bounded=(value,min,max,fallback)=>{const n=Number(value);return Number.isFinite(n)&&n>=min&&n<=max?n:fallback};
+function applyAppearance(){
+  document.body.classList.toggle('theme-dark',preferences.appearance==='dark');
+  const fuel=document.getElementById('prefFuelPercent'),hotel=document.getElementById('prefHotelRate'),appearance=document.getElementById('prefAppearance');
+  if(fuel)fuel.value=String(preferences.fuelPercent);
+  if(hotel)hotel.value=String(preferences.hotelNightlyRate);
+  if(appearance)appearance.value=preferences.appearance;
+  const addFuel=document.getElementById('add-fuel');
+  if(addFuel)addFuel.textContent='＋ Add '+preferences.fuelPercent+'% fuel line';
+}
+function loadEmployeePreferences(userId){
+  preferences={...prefDefaults};
+  if(userId){
+    try{
+      const stored=JSON.parse(localStorage.getItem('steel-rock-preferences-v1:'+userId)||'null');
+      if(stored&&typeof stored==='object'){
+        preferences.fuelPercent=bounded(stored.fuelPercent,0,100,15);
+        preferences.hotelNightlyRate=bounded(stored.hotelNightlyRate,0,100000,100);
+        preferences.appearance=stored.appearance==='dark'?'dark':'light';
+      }
+    }catch(error){console.warn('Employee preferences unavailable',error)}
+  }
+  applyAppearance();
+}
+window.SteelRockPreferences={syncEmployee:loadEmployeePreferences,get current(){return {...preferences}}};
+document.getElementById('preferencesForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const userId=window.SteelRockCloud?.user?.id;
+  if(!userId){toast('Sign in before saving settings.');return}
+  const fuelRaw=document.getElementById('prefFuelPercent').value;
+  const hotelRaw=document.getElementById('prefHotelRate').value;
+  const appearance=document.getElementById('prefAppearance').value;
+  const fuel=Number(fuelRaw),hotel=Number(hotelRaw);
+  if(!fuelRaw.trim()||!hotelRaw.trim()||!Number.isFinite(fuel)||fuel<0||fuel>100||
+     !Number.isFinite(hotel)||hotel<0||hotel>100000||!['light','dark'].includes(appearance)){
+    toast('Enter a fuel percentage from 0 to 100 and a hotel rate from $0 to $100,000.');return
+  }
+  const next={fuelPercent:Math.round(fuel*10)/10,hotelNightlyRate:Math.round(hotel*100)/100,appearance};
+  try{localStorage.setItem('steel-rock-preferences-v1:'+userId,JSON.stringify(next))}
+  catch(error){toast('Settings could not be saved on this device.');return}
+  preferences=next;applyAppearance();toast('Settings saved for new invoices on this device');
+});
 function nextNumber(){return String(Math.max(3958,Number(db.lastTeamInvoiceNumber)||0,...db.invoices.map(i=>/^\d+$/.test(i.number)?Number(i.number):0))+1).padStart(5,'0')}
-function fresh(){return {id:uid(),business:{...db.business},number:nextNumber(),employeeName:db.employeeName||'',date:'',customer:'',address:'',contact:'',location:'',po:'',soldBy:'',terms:'',fob:'',via:'',notes:'',gst:5,pst:0,rows:Array.from({length:18},(_,i)=>i===1?{...blankRow(),qty:'1',description:'Fuel surcharge @ 15% × first line',formula:'fuel15'}:blankRow())}}let current=db.draft||fresh();let timer;
+function fresh(){return {id:uid(),business:{...db.business},number:nextNumber(),employeeName:db.employeeName||'',date:'',customer:'',address:'',contact:'',location:'',po:'',soldBy:'',terms:'',fob:'',via:'',notes:'',gst:5,pst:0,rows:Array.from({length:18},(_,i)=>i===1?{...blankRow(),qty:'1',description:'Fuel surcharge @ '+preferences.fuelPercent+'% × first line',formula:'fuelPct',fuelPercent:preferences.fuelPercent}:blankRow())}}let current=db.draft||fresh();let timer;
 function toast(t){$('#toast').textContent=t;$('#toast').style.display='block';clearTimeout(timer);timer=setTimeout(()=>$('#toast').style.display='none',3200)}
 function persist(){db.draft=current;try{localStorage.setItem(key,JSON.stringify(db));$('#status').textContent='Draft saved on this device'}catch(e){$('#status').textContent='Storage unavailable — export a backup';toast('Could not save on this device. Export a backup.')}}
-function baseCents(inv){const first=inv.rows.find(r=>r&&r.formula!=='fuel15');return first?Math.round((Number(first.qty)||0)*(Number(first.price)||0)*100):0}
-function lineCents(inv,index){const r=inv.rows[index];if(!r)return 0;if(r.formula==='fuel15')return Math.round(baseCents(inv)*0.15);return Math.round((Number(r.qty)||0)*(Number(r.price)||0)*100)}
-function syncFuel(){current.rows.forEach((r,i)=>{if(r.formula==='fuel15'){r.qty='1';r.price=(lineCents(current,i)/100).toFixed(2);r.description='Fuel surcharge @ 15% × '+money(baseCents(current)/100)}['qty','price','description'].forEach(k=>{const el=document.querySelector(`[data-i="${i}"][data-r="${k}"]`);if(el){el.readOnly=r.formula==='fuel15';el.title=r.formula==='fuel15'?'Automatic: 15% of the first line amount':'';if(r.formula==='fuel15')el.value=r[k]}})})}
+function isFuelRow(row){return row?.formula==='fuel15'||row?.formula==='fuelPct'}
+function fuelRate(row){return row?.formula==='fuel15'?15:bounded(row?.fuelPercent,0,100,15)}
+function baseCents(inv){const first=inv.rows.find(r=>r&&!isFuelRow(r));return first?Math.round((Number(first.qty)||0)*(Number(first.price)||0)*100):0}
+function lineCents(inv,index){const r=inv.rows[index];if(!r)return 0;if(isFuelRow(r))return Math.round(baseCents(inv)*fuelRate(r)/100);return Math.round((Number(r.qty)||0)*(Number(r.price)||0)*100)}
+function syncFuel(){current.rows.forEach((r,i)=>{if(isFuelRow(r)){const rate=fuelRate(r);r.qty='1';r.price=(lineCents(current,i)/100).toFixed(2);r.description='Fuel surcharge @ '+rate+'% × '+money(baseCents(current)/100)}['qty','price','description'].forEach(k=>{const el=document.querySelector(`[data-i="${i}"][data-r="${k}"]`);if(el){el.readOnly=isFuelRow(r);el.title=isFuelRow(r)?'Automatic: '+fuelRate(r)+'% of the first line amount':'';if(isFuelRow(r))el.value=r[k]}})})}
 function totals(inv=current){const subtotal=inv.rows.reduce((s,r,i)=>s+lineCents(inv,i),0);const gst=Math.round(subtotal*5/100),pst=0;return {subtotal:subtotal/100,gst:gst/100,pst:pst/100,total:(subtotal+gst+pst)/100}}
 function calc(){syncFuel();const t=totals();$('#subtotal').textContent=money(t.subtotal);$('#gsttotal').textContent=money(t.gst);$('#total').textContent=money(t.total);$$('[data-amount]').forEach(e=>{const r=current.rows[+e.dataset.amount];e.textContent=r.qty!==''&&r.price!==''?money(lineCents(current,+e.dataset.amount)/100):''})}
 function renderRows(){if(!Array.isArray(current.rows))current.rows=[];$('#rows').innerHTML=current.rows.map((r,i)=>`<tr><td class="row-action"><button type="button" class="remove" aria-label="Delete line ${i+1}" title="Delete line ${i+1}" data-remove="${i}">×</button></td><td><input aria-label="Quantity line ${i+1}" type="number" min="0" step="any" data-i="${i}" data-r="qty" value="${esc(r.qty)}"></td><td class="desc"><textarea aria-label="Description line ${i+1}" rows="1" data-i="${i}" data-r="description" placeholder="Describe the work or item">${esc(r.description)}</textarea></td><td><input aria-label="Price line ${i+1}" type="number" step=".01" data-i="${i}" data-r="price" value="${esc(r.price)}"></td><td class="desc"><input aria-label="Unit line ${i+1}" data-i="${i}" data-r="unit" value="${esc(r.unit)}"></td><td class="amount" data-amount="${i}"></td></tr>`).join('');$('#line-count').textContent=current.rows.length+' line'+(current.rows.length===1?'':'s');calc();resize()}
@@ -281,12 +328,13 @@ function savedList(){
   }).join(''):'<p class="empty">Your saved invoices will appear here. Start with the blank form.</p>';
 }
 function render(){current.gst=5;current.pst=0;$('#employee-name').value=current.employeeName||'';$$('[data-f]').forEach(e=>e.value=current[e.dataset.f]??'');$$('[data-b]').forEach(e=>e.value=current.business[e.dataset.b]||'');renderRows();savedList();if($('#undo-description'))$('#undo-description').hidden=!current.descriptionBeforeCopy;if(window.steelRockTeamReadOnly)window.steelRockTeamReadOnly()}
-document.addEventListener('input',e=>{const t=e.target;if(t.id==='employee-name'){current.employeeName=t.value;db.employeeName=t.value;persist();savedList();}if(t.dataset.f){current[t.dataset.f]=t.value;if(['gst','pst'].includes(t.dataset.f)){current[t.dataset.f]=Math.min(100,Math.max(0,Number(t.value)||0))}calc();persist()}if(t.dataset.b){current.business[t.dataset.b]=t.value;$$(`[data-b="${t.dataset.b}"]`).filter(x=>x!==t).forEach(x=>x.value=t.value);persist()}if(t.dataset.r){current.rows[+t.dataset.i][t.dataset.r]=t.value;if(t.dataset.r==='description'){const row=current.rows[+t.dataset.i];if(+t.dataset.i>0&&/fuel.*15\s*%/i.test(t.value))row.formula='fuel15';else delete row.formula}calc();persist()}if(t.tagName==='TEXTAREA')resize()});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='employee-name'){current.employeeName=t.value;db.employeeName=t.value;persist();savedList();}if(t.dataset.f){current[t.dataset.f]=t.value;if(['gst','pst'].includes(t.dataset.f)){current[t.dataset.f]=Math.min(100,Math.max(0,Number(t.value)||0))}calc();persist()}if(t.dataset.b){current.business[t.dataset.b]=t.value;$$(`[data-b="${t.dataset.b}"]`).filter(x=>x!==t).forEach(x=>x.value=t.value);persist()}if(t.dataset.r){current.rows[+t.dataset.i][t.dataset.r]=t.value;if(t.dataset.r==='description'){const row=current.rows[+t.dataset.i];if(+t.dataset.i>0&&/fuel.*15\s*%/i.test(t.value)&&!isFuelRow(row))row.formula='fuel15';else if(isFuelRow(row)&&!/^fuel surcharge/i.test(t.value)){delete row.formula;delete row.fuelPercent}}calc();persist()}if(t.tagName==='TEXTAREA')resize()});
 function deleteLine(index){if(!Number.isInteger(index)||index<0||index>=current.rows.length)return;const row=current.rows[index];const hasData=['qty','description','price','unit'].some(k=>String(row[k]??'').trim()!=='');if(hasData&&!confirm('Delete line '+(index+1)+' and its contents?'))return;current.rows.splice(index,1);renderRows();persist();toast('Line '+(index+1)+' deleted')}
 document.addEventListener('click',e=>{const rm=e.target.closest('[data-remove]');if(rm){deleteLine(Number(rm.dataset.remove));return}const op=e.target.closest('[data-open]');if(op){if(!confirm('Open this saved invoice? The current draft will be replaced. Save it first if needed.'))return;current=structuredClone(db.invoices.find(i=>i.id===op.dataset.open));render();persist();window.SteelRockUI?.workspace()}});
 $('#add').onclick=()=>{current.rows.push(blankRow());renderRows();persist()};
 $('#remove-last').onclick=()=>{if(current.rows.length)deleteLine(current.rows.length-1);else toast('No lines left to delete')};
-$('#add-fuel').onclick=()=>{if(current.rows.some(r=>r.formula==='fuel15')){toast('The automatic fuel line is already present');return}if(current.rows.length===0)current.rows.push(blankRow());current.rows.splice(1,0,{...blankRow(),qty:'1',description:'Fuel surcharge @ 15% × first line',formula:'fuel15'});renderRows();persist();toast('Automatic fuel line added')};
+$('#add-fuel').onclick=()=>{if(current.rows.some(isFuelRow)){toast('The automatic fuel line is already present');return}if(current.rows.length===0)current.rows.push(blankRow());current.rows.splice(1,0,{...blankRow(),qty:'1',description:'Fuel surcharge @ '+preferences.fuelPercent+'% × first line',formula:'fuelPct',fuelPercent:preferences.fuelPercent});renderRows();persist();toast('Automatic fuel line added at '+preferences.fuelPercent+'%')};
+$('#add-hotel').onclick=()=>{current.rows.push({...blankRow(),qty:'1',description:'Hotel accommodation',price:preferences.hotelNightlyRate.toFixed(2),unit:'night'});renderRows();persist();toast('Hotel line added at '+money(preferences.hotelNightlyRate)+' per night')};
 $('#note').onclick=()=>{current.rows.push(blankRow());renderRows();$('[data-r="description"]').at(-1).focus();persist()};
 $('#save').onclick=()=>{if(!String(current.employeeName||'').trim()){toast('Enter the employee name before saving.');$('#employee-name').focus();return}current.employeeName=current.employeeName.trim();if(!current.number.trim()){toast('Add an invoice number before saving.');$('[data-f="number"]').focus();return}if(db.invoices.some(i=>i.id!==current.id&&i.number===current.number)){toast('That invoice number already exists. Choose a unique number.');return}const i=db.invoices.findIndex(i=>i.id===current.id);if(i>=0)db.invoices[i]=structuredClone(current);else db.invoices.unshift(structuredClone(current));persist();savedList();toast('Invoice saved on this device')};
 $('#new').onclick=()=>{if(!confirm('Start a blank invoice? Save your current invoice first if you need to keep it.'))return;current=fresh();render();persist()};
@@ -320,7 +368,7 @@ const copiedJobDescription = [
 function applyCopiedDescription(){
 current.descriptionBeforeCopy=current.rows.map(r=>r.description);
 while(current.rows.length<copiedJobDescription.length)current.rows.push(blankRow());
-copiedJobDescription.forEach((description,i)=>{current.rows[i].description=description;if(i===10)current.rows[i].formula='fuel15';else delete current.rows[i].formula});
+copiedJobDescription.forEach((description,i)=>{const row=current.rows[i];row.description=description;if(i===10){row.formula='fuelPct';row.fuelPercent=preferences.fuelPercent;row.description='Fuel surcharge @ '+preferences.fuelPercent+'% of line 1.'}else{delete row.formula;delete row.fuelPercent}if(i===11)row.description='Hotel @ '+money(preferences.hotelNightlyRate)+' / night; subsistence @ $50.'});
 render();persist();toast('Job description copied. Quantities and prices unchanged.');
 }
 $('#copy-description').onclick=()=>{if(current.rows.some(r=>r.description)&&!confirm('Replace the first 12 description lines with the copied job description? Quantities and prices will stay unchanged.'))return;applyCopiedDescription()};
@@ -342,7 +390,7 @@ if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostn
  function openMenu(){if(!body.classList.contains('logged-in'))return;body.classList.add('menu-open');q('menuToggle')?.setAttribute('aria-expanded','true')}
  function workspace(){body.classList.remove('view-home');body.classList.add('view-editor');closeMenu();window.scrollTo(0,0)}
  function home(){body.classList.add('view-home');body.classList.remove('view-editor');closeMenu();window.scrollTo(0,0)}
- function folder(id){openMenu();const b=[...document.querySelectorAll('#teamEmployeeBubbles button')].find(el=>el.dataset.employeeId===String(id));if(b)b.click();q('teamEmployeeBubbles')?.scrollIntoView({block:'nearest'})}
+ function folder(id){openMenu();q('menuFolders').open=true;const b=[...document.querySelectorAll('#teamEmployeeBubbles button')].find(el=>el.dataset.employeeId===String(id));if(b)b.click();q('teamEmployeeBubbles')?.scrollIntoView({block:'nearest'})}
  q('menuToggle').onclick=()=>body.classList.contains('menu-open')?closeMenu():openMenu();
  q('menuClose').onclick=closeMenu;q('menuBackdrop').onclick=closeMenu;
  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
@@ -355,9 +403,10 @@ if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostn
  document.addEventListener('click',e=>{if(e.target.closest('#saved button'))workspace()});
  window.SteelRockUI={setAuthenticated(active,name){
    body.classList.remove('auth-pending');body.classList.toggle('logged-in',Boolean(active));
-   if(!active){home();return}
+   if(!active){window.SteelRockPreferences?.syncEmployee(null);q('menuInvoiceCount').textContent='Sign in to see invoices';home();return}
+   window.SteelRockPreferences?.syncEmployee(window.SteelRockCloud?.user?.id);
    const label=String(name||'Employee');
-   q('signedInName').textContent=label;q('drawerIdentity').textContent='Signed in: '+label;q('welcomeTitle').textContent='Welcome, '+label;
+   q('signedInName').textContent=label;q('drawerIdentity').textContent=label;q('welcomeTitle').textContent='Welcome, '+label;q('menuInvoiceCount').textContent='Loading invoice count…';
  },closeMenu,workspace,home};
 })();
-</script><script src="cloud-config.js?v=14"></script><script src="cloud-auth.js?v=20"></script><script src="team-invoices.js?v=22"></script><script src="native-ios.js"></script><script src="invoice-export.js?v=10"></script></body></html>
+</script><script src="cloud-config.js?v=14"></script><script src="cloud-auth.js?v=20"></script><script src="team-invoices.js?v=23"></script><script src="native-ios.js"></script><script src="invoice-export.js?v=10"></script></body></html>
