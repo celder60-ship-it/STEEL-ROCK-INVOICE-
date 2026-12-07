@@ -45,11 +45,16 @@
       employee.value=current.employeeName;
     }
     if(!current.number.trim()){toast('Enter an invoice number first.');return}
-    if(db.invoices.some(i=>i.id!==current.id&&i.number===current.number)){
-      toast('Invoice number already exists on this device. Open or renumber it before saving.');
-      return;
+    if(cloud.profile){
+      // Server allocates a globally unique invoice number on first upload.
+      // Bypass the old local-only duplicate-number rule for signed-in users.
+      const idx=db.invoices.findIndex(i=>i.id===current.id);
+      if(idx>=0)db.invoices[idx]=structuredClone(current);
+      else db.invoices.unshift(structuredClone(current));
+      persist();savedList();
+    }else{
+      ownSave();
     }
-    ownSave();
     if(!cloud.profile){
       if(cloud.configured)message('Saved on this device only. Sign in to send to employer.');
       return;
