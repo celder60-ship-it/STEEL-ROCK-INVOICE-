@@ -94,9 +94,37 @@
       tools.append(reset,toggle);card.append(name,id,active,tools);box.append(card);
     }
   }
+  const cad=cents=>new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(cents/100);
+  function renderSummary(data){
+    const count=Number(data.invoiceCount),incomplete=Number(data.incompleteCount);
+    if(!Number.isSafeInteger(count)||count<0||!Number.isSafeInteger(incomplete)||incomplete<0||incomplete>count)
+      throw new Error('Unrecognized invoice summary response.');
+    $('invoiceAllCount').textContent=count.toLocaleString('en-CA');
+    if(incomplete>0||!Number.isSafeInteger(data.subtotalCents)||!Number.isSafeInteger(data.totalCents)){
+      $('invoiceAllSubtotal').textContent='—';
+      $('invoiceAllBilled').textContent='—';
+      $('invoiceSummaryNote').textContent=incomplete+' invoice(s) have incomplete amounts. Combined CAD totals are unavailable until those invoices are corrected.';
+      return;
+    }
+    $('invoiceAllSubtotal').textContent=cad(data.subtotalCents);
+    $('invoiceAllBilled').textContent=cad(data.totalCents);
+    $('invoiceSummaryNote').textContent='Includes all employees’ uploaded shared invoices, including historical records of disabled employees. Offline/local-only invoices are excluded. Billed amounts are not payments received.';
+  }
+  async function refreshSummary(){
+    $('invoiceSummaryNote').textContent='Loading company invoice totals…';
+    const summary=await apiCall('summary');
+    renderSummary(summary);
+  }
   async function refresh(){
     const data=await apiCall('list');
     renderEmployees(data.employees||[]);
+    // The staff generator must remain usable if the summary service is unavailable.
+    try{await refreshSummary()}catch(err){
+      $('invoiceAllCount').textContent='—';
+      $('invoiceAllSubtotal').textContent='—';
+      $('invoiceAllBilled').textContent='—';
+      $('invoiceSummaryNote').textContent='Unable to load company totals: '+err.message;
+    }
   }
   $('unlockForm').onsubmit=async event=>{
     event.preventDefault();
@@ -133,6 +161,8 @@
   };
   $('hideLogin').onclick=()=>{clearCredentials();status('Employee access code hidden.')};
   $('refresh').onclick=()=>refresh().then(()=>status('Employee accounts refreshed.')).catch(err=>status(err.message,true));
+  $('refreshSummary').onclick=()=>refreshSummary()
+    .catch(err=>{$('invoiceSummaryNote').textContent='Unable to load company totals: '+err.message;});
   $('rotate').onclick=async()=>{
     if(!confirm('Change the private administrator code? The previous administrator code will stop working immediately.'))return;
     try{
