@@ -2,7 +2,7 @@
 
 The iPhone app uses the **original Android APK invoice-page layout**, with an editable invoice form rather than a separate editor and preview. The form includes the black Steel Rock logo header, side branding, diagonal pumpjack watermark, and 18 compact invoice rows.
 
-Both versions support automatic invoice numbering beginning at **03959**, a 15% fuel surcharge based on line one, **5% PST only** (no GST), editable company and customer details, saved invoices, backups, and PDF printing.
+Both versions support automatic invoice numbering beginning at **03959**, a 15% fuel surcharge based on line one, **5% GST** (no PST), editable company and customer details, saved invoices, backups, and PDF printing.
 
 ## iPhone installation
 
@@ -23,12 +23,12 @@ Every push to `main` triggers **Actions → Build Android APK**. Open the succes
 ## Shared application behavior
 
 - 18 editable invoice lines, including an automatic fuel surcharge on line 2.
-- 5% PST only, no GST.
+- 5% GST; no PST.
 - Company name, address, telephone, email and tax number.
 - Saved invoice list, new invoices, duplicates and deletion.
 - Invoice PDF printing and JSON backup import/export.
 
-Saved invoices and invoice-number sequences are **per device**, not shared live between employees. An exported backup can be imported to move data, but this does not provide multi-user synchronization.
+Without cloud configuration, saved invoices and invoice-number sequences are **per device**. After the secure cloud database is connected, signed-in employees can send saved invoices to the employer.
 
 The GitHub Pages workflow deploys `web/` for iPhone; `scripts/prepare_invoice.py` packages that same source into the Android APK. Capacitor/Xcode signing is required if you want a native App Store iOS application.
 
@@ -39,7 +39,7 @@ In both iPhone and Android versions:
 - Tap the **red × to the left** of any line to remove it, or select **− Delete last line**.
 - Line count updates immediately, the invoice re-calculates, and deleted lines are not automatically added back when you save/reopen it.
 - If you delete the automatic fuel line, **＋ Add 15% fuel line** restores it.
-- **Subtotal, PST 5%, and Total Due (CAD)** stay in a box at the bottom of the Letter-size invoice, even when you remove rows. GST is not charged.
+- **Subtotal, GST 5%, and Total Due (CAD)** stay in a box at the bottom of the Letter-size invoice, even when you remove rows. PST is not charged.
 - Printing uses a single Letter-size page. If you add more than 24 lines or unusually long descriptions, the app warns before printing because that much content may be clipped. Review the print preview before delivering the invoice.
 
 
@@ -53,7 +53,7 @@ In both iPhone and Android versions:
 
 **Install to a personal iPhone with a Mac:** Download the Xcode source ZIP, extract, run `npm install` from its root if needed, open `ios/App/App.xcworkspace` in Xcode, choose the App target → Signing & Capabilities → your Apple Team, connect the iPhone, select it, and run. Xcode can use a free personal Apple Account for limited device testing; App Store/TestFlight distribution requires suitable Apple Developer membership and signing. **Do not put Apple credentials or certificate passwords in GitHub source code.**
 
-The native iOS app keeps the existing 18-line original invoice format, per-line delete buttons, bottom-aligned subtotal/PST/total, 15% fuel surcharge, 5% PST and no GST. Its native iPhone bridge calls the iOS print dialog and exports JSON backups to Files via the iPhone share sheet. Native print/export should be tested on an actual device.
+The native iOS app keeps the existing 18-line original invoice format, per-line delete buttons, bottom-aligned subtotal/GST/total, 15% fuel surcharge, 5% GST and no PST. Its native iPhone bridge calls the iOS print dialog and exports JSON backups to Files via the iPhone share sheet. Native print/export should be tested on an actual device.
 
 **Data warning:** The native iOS app and Safari/Home Screen web app use **different local storage containers**. Before switching to a native version, **Export backup** from your existing web app; use **Import backup** in the native app to move invoices. Do not delete existing app data until verified.
 
@@ -81,3 +81,30 @@ The selected Monday anchors a 14-day pay period. Previous/Next advances two week
 ## iPhone: Save Invoice Image to Photos
 
 In the **Steel Rock Invoice** app (not Timesheet), tap **Save Image / Photos**. A full invoice preview appears. Tap **Share / Save to Photos**, then choose **Save Image** in the iPhone share sheet. If that option isn't offered, touch and hold the invoice image or tap **Open full image** and use the iPhone's image-saving action. **Save PNG to Files** is available as a separate choice. This keeps the PDF and Android exports unchanged. In Safari, refresh the page; in the Home Screen app, close and reopen it to install the refreshed version. Existing invoices and backups are unchanged.
+
+
+## Employer dashboard, employee names, and shared cloud invoices
+
+**Employer URL:** https://celder60-ship-it.github.io/STEEL-ROCK-INVOICE-/employer/
+
+**Employee invoice URL:** https://celder60-ship-it.github.io/STEEL-ROCK-INVOICE-/
+
+The employer portal lists invoices from signed-in employees and provides employee filtering, invoice totals, and **Open & edit**. The employer can select **Create invoice** to use the same paper editor. Employees' saved invoice bubbles show an **Employee:** name and whether each saved invoice is **Cloud synced** or **Local only**. The cloud database records the **original creator**, even if the employer later edits the invoice.
+
+### Required setup before team sync works
+
+The two web links will publish automatically, but **sharing will NOT work until a secure Supabase project is connected**. GitHub Pages is static and currently contains no database, so the employer page cannot access invoices stored privately on other people's phones by itself.
+
+1. Create a Supabase project owned by Steel Rock. Enable email/password Auth, disable public self-signup, and use unique employee accounts; enable MFA for employer accounts where available.
+2. Run the migration in [supabase/steel_rock_team_invoices.sql](supabase/steel_rock_team_invoices.sql) in the Supabase SQL Editor. The script establishes profile roles, globally unique sequential invoice numbers starting at **03959**, author attribution, optimistic versioning and row-level security.
+3. In **Authentication → Users**, create or invite the employer and each employee. In the SQL editor, take their real Auth user IDs and insert their `invoice_profiles` rows. Give only the employer(s) `role='employer'`; staff use `role='employee'`. Employees cannot assign themselves the employer role.
+4. Set the two public client values in [web/cloud-config.js](web/cloud-config.js): `url` is your project's `https://....supabase.co` URL and `publishableKey` is its publishable/anon key. **Never put a service-role, secret or database password into web code, GitHub, or employee messages.**
+5. Wait for GitHub Pages to redeploy, then open the employee link and sign in on each device. **Save invoice** now saves a local copy and attempts a secure cloud save. The employer can view it from the employer link. **Upload local invoices** can explicitly move old locally saved invoices into the shared database (cloud numbering may be different).
+
+The employer dashboard requires a server-authorized employer account. Sharing a link alone never grants access. Employees can only see/edit their own shared invoices; authorized employers can see/edit all. Shared invoices are transferred over HTTPS. Each update checks its record version to avoid silently overwriting an edit made on another device. The original creator and assigned cloud invoice number remain unchanged on an edit.
+
+When not signed in, Save keeps working locally. The cloud panel clearly says **Local only** until a successful upload. **PDF and PNG exports still work offline.** Back up local invoices before switching phones or uploading them.
+
+**GST change:** All current invoice calculations and new exports now show **GST 5%** instead of PST. Earlier saved invoices will display GST when reopened, so review historical invoices and tax filings before reissuing a past document. Backups of the original records are recommended.
+
+**Native apps:** Android must be rebuilt with its new Internet permission to reach the cloud service. The existing iPhone Home Screen app will update via GitHub Pages; the native IPA still needs signing and installation. Cloud features cannot be functionally verified with real employees until the database is provisioned and access tested on devices.
