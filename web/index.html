@@ -67,6 +67,18 @@ aside{background:#f9f9f9}
 .team-panel .saved{max-height:340px;overflow:auto}
 .team-panel .saved button{background:#f6f7f8;border:1px solid #d9dfe4}
 .team-panel .saved button small{white-space:normal}
+.team-employees-heading{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:14px 0 4px}
+.team-employees-heading strong{font-size:11px;letter-spacing:.07em}
+.team-employees-heading .hint{font-size:11px}
+.employee-bubbles{display:flex;gap:7px;overflow-x:auto;overflow-y:hidden;padding:6px 1px 10px;scroll-snap-type:x proximity;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.team-panel .employee-bubble{display:flex;flex-direction:column;flex:0 0 89px;align-items:center;justify-content:flex-start;gap:4px;width:89px;min-height:107px;padding:4px;border:1px solid transparent;border-radius:12px;background:transparent;color:#24313a;cursor:pointer;scroll-snap-align:start;font-size:11px;text-align:center}
+.team-panel .employee-bubble[aria-pressed="true"]{background:#eef2f5;border-color:#b7c3ce}
+.team-panel .employee-bubble:focus-visible{outline:2px solid #155b88;outline-offset:2px}
+.employee-bubble .employee-avatar{display:flex;align-items:center;justify-content:center;width:57px;height:57px;min-width:57px;border-radius:50%;border:2px solid #d5e0e9;background:#e8eef3;color:#213b4e;font-size:18px;font-weight:800;letter-spacing:.015em}
+.employee-bubble[aria-pressed="true"] .employee-avatar{border-color:#222d39;background:#222d39;color:#fff}
+.employee-bubble .employee-label{font-weight:750;font-size:11px;line-height:1.1;max-width:80px;overflow-wrap:anywhere}
+.employee-bubble .employee-invoices{font-size:10px;color:#536372}
+.employee-bubble[aria-pressed="true"] .employee-invoices{color:#203a4e}
 .team-panel [hidden]{display:none!important}
 .team-admin-link{display:block;padding:12px 7px;margin:5px 0 13px;font-size:12px;font-weight:700;text-decoration:underline;color:#28384a}
 @media print{.team-panel{display:none!important}}
@@ -112,6 +124,11 @@ aside{background:#f9f9f9}
       <button id="teamUpload" type="button">Upload local invoices</button>
       <button id="teamSignOut" type="button">Sign out</button>
     </div>
+    <div class="team-employees-heading">
+      <strong>EMPLOYEES</strong>
+      <span id="teamEmployeesSummary" class="hint">Select an employee to see their invoices.</span>
+    </div>
+    <div id="teamEmployeeBubbles" class="employee-bubbles" role="group" aria-label="Choose an employee to view invoices"></div>
     <label>Find shared invoice<input id="teamSearch" type="search" placeholder="Employee, customer, invoice number" autocomplete="off"></label>
     <p id="teamCount" class="hint"></p>
     <div id="teamList" class="saved"></div>
@@ -189,4 +206,4 @@ if (window.InvoiceAndroid) {
   document.querySelector('#backup').onclick=()=>{db.draft=current;InvoiceAndroid.saveBackup(JSON.stringify(db,null,2));};
 }
 if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
-</script><script src="cloud-config.js?v=14"></script><script src="cloud-auth.js?v=17"></script><script src="team-invoices.js?v=17"></script><script src="native-ios.js"></script><script src="invoice-export.js?v=9"></script></body></html>
+</script><script src="cloud-config.js?v=14"></script><script src="cloud-auth.js?v=18"></script><script src="team-invoices.js?v=18"></script><script src="native-ios.js"></script><script src="invoice-export.js?v=9"></script></body></html>
