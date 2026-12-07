@@ -30,6 +30,10 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .credential{margin:14px 0}
 .credential small{display:block;color:#607079;font-size:12px;margin-bottom:4px}
 .credential strong{display:block;font-size:20px;word-break:break-word;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.025em}
+.overview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:16px 0}
+.overview-item{border:1px solid #e0e5e9;background:#f8f9fa;border-radius:10px;padding:15px}
+.overview-item strong{display:block;font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.overview-item small{display:block;font-size:12px;color:#53606d;margin-top:5px}
 .employee-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
 .employee{background:#f8f9fa;border:1px solid #e0e5e9;border-radius:9px;padding:13px}
 .employee h3{font-size:16px;margin:0 0 7px}
@@ -53,6 +57,18 @@ button:disabled{opacity:.55;cursor:not-allowed}
 </section>
 <p id="status" role="status"></p>
 <section id="adminArea" hidden>
+<section class="card" id="invoiceOverview" aria-labelledby="invoiceOverviewTitle">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+    <h2 id="invoiceOverviewTitle">All employees — invoice totals</h2>
+    <button id="refreshSummary" type="button">Refresh totals</button>
+  </div>
+  <div class="overview-grid">
+    <div class="overview-item"><strong id="invoiceAllCount">—</strong><small>Total shared invoices</small></div>
+    <div class="overview-item"><strong id="invoiceAllSubtotal">—</strong><small>Total invoiced before GST (CAD)</small></div>
+    <div class="overview-item"><strong id="invoiceAllBilled">—</strong><small>Total invoiced including 5% GST (CAD)</small></div>
+  </div>
+  <p class="note" id="invoiceSummaryNote" role="status">Combined totals include every employee's uploaded shared invoices, including historical invoices from disabled employees. Local-only unsynced drafts are not included. These are invoice amounts, not payments received.</p>
+</section>
 <div class="card">
   <h2>Create employee login</h2>
   <form id="createForm"><label for="employeeName">Employee full name</label>

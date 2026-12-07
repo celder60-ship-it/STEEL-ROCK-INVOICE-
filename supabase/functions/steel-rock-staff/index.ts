@@ -112,6 +112,64 @@ async function resetPasscode(id){
   return {employeeId:id,displayName:staff.display_name,accessCode:code,
     note:"Existing signed-in sessions may continue until expiry. Disable the account to block its invoice access."};
 }
+
+/**
+ * Keep this calculation identical to web/index.html's lineCents + totals:
+ * fuel is a percentage of the first non-fuel row; 5% GST rounds per invoice.
+ * Missing/invalid amounts must not quietly appear as a zero-dollar invoice.
+ */
+function rowCents(row){
+  const qty=Number(row?.qty??0),price=Number(row?.price??0);
+  if(!Number.isFinite(qty)||!Number.isFinite(price))return null;
+  const cents=Math.round(qty*price*100);
+  return Number.isSafeInteger(cents)?cents:null;
+}
+function invoiceCents(invoice){
+  if(!invoice||!Array.isArray(invoice.rows))return null;
+  const first=invoice.rows.find(row=>row&&row.formula!=="fuel15"&&row.formula!=="fuelPct");
+  const base=first?rowCents(first):0;
+  if(base===null)return null;
+  let subtotal=0;
+  for(const row of invoice.rows){
+    if(!row||typeof row!=="object")return null;
+    const isFuel=row.formula==="fuel15"||row.formula==="fuelPct";
+    const rate=row.formula==="fuel15"?15:Number(row.fuelPercent??15);
+    const cents=isFuel?(Number.isFinite(rate)&&rate>=0&&rate<=100?Math.round(base*rate/100):null):rowCents(row);
+    if(!Number.isSafeInteger(cents)||!Number.isSafeInteger(subtotal+cents))return null;
+    subtotal+=cents;
+  }
+  const gst=Math.round(subtotal*5/100);
+  return Number.isSafeInteger(subtotal+gst)?{subtotalCents:subtotal,totalCents:subtotal+gst}:null;
+}
+async function invoiceSummary(){
+  // Query on the server under the existing verified administrator code;
+  // never distribute the service-role credential or raw invoice data to the browser.
+  const pageSize=500;
+  let offset=0,invoiceCount=0,incompleteCount=0,subtotalCents=0,totalCents=0;
+  while(true){
+    const {data,error}=await admin.from("steel_rock_invoices").select("id,data")
+      .order("id",{ascending:true}).range(offset,offset+pageSize-1);
+    if(error)throw error;
+    const invoices=data||[];
+    for(const item of invoices){
+      invoiceCount++;
+      const amounts=invoiceCents(item.data);
+      if(!amounts){incompleteCount++;continue;}
+      if(!Number.isSafeInteger(subtotalCents+amounts.subtotalCents)||
+         !Number.isSafeInteger(totalCents+amounts.totalCents)){
+        incompleteCount++;continue;
+      }
+      subtotalCents+=amounts.subtotalCents;
+      totalCents+=amounts.totalCents;
+    }
+    if(invoices.length<pageSize)break;
+    offset+=pageSize;
+  }
+  return {invoiceCount,incompleteCount,
+    subtotalCents:incompleteCount?null:subtotalCents,
+    totalCents:incompleteCount?null:totalCents};
+}
+
 async function rotateAdminCode(){
   const next=generateAdminKey();
   const digest=await sha256(next);
@@ -136,6 +194,7 @@ Deno.serve(async req=>{
     }
     const action=String(body.action||"");
     if(action==="list")return respond({employees:await directory()},200,origin);
+    if(action==="summary")return respond(await invoiceSummary(),200,origin);
     if(action==="create")return respond(await createStaff(body.name),200,origin);
     if(action==="disable"||action==="enable"){
       return respond(await setEnabled(normalId(body.employeeId),action==="enable"),200,origin);
