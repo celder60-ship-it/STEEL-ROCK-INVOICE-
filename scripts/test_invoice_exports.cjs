@@ -22,7 +22,8 @@ async function main(){
   page.on('dialog',d=>{ if(d.type()==='alert')errors.push(d.message());return d.accept(); });
   await page.goto('http://127.0.0.1:'+server.address().port+'/');
   assert.equal(await page.locator('#cloudPanel,#cloudLogin,#employerLink').count(),0);
-  assert.equal(await page.evaluate(()=>typeof window.SteelRockCloud),'undefined');
+  assert.equal(await page.evaluate(()=>typeof window.SteelRockCloud),'object');
+  assert.equal(await page.locator('#teamLogin').isVisible(),true);
   await page.locator('#save').click();
   assert.match(await page.locator('#toast').innerText(),/Enter the employee name/);
   assert.equal(await page.locator('#saved button').count(),0);
