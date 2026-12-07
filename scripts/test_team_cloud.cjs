@@ -132,6 +132,21 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   assert.match(await alpha.innerText(),/2 invoices/);
   await alpha.click();
   assert.equal(await page.locator('#teamList button').count(),2,'Alpha bubble contains her two saved invoices');
+  // Server may correct imported invoice numbering after upload. Refresh must
+  // update local saved cards without duplicating or losing invoice content.
+  items[0].invoice_number='03973';
+  items[0].data.number='03973';
+  items[0].version=2;
+  await page.locator('#teamRefresh').click();
+  await page.waitForFunction(()=>document.querySelector('#saved')?.textContent.includes('03973'),undefined,{timeout:12000});
+  assert.match(await page.locator('#saved').innerText(),/03973/);
+  assert.equal(await page.locator('#saved button').count(),1,'Cloud refresh must not create duplicate saved invoices');
+  await page.locator('#saved button').filter({hasText:'03973'}).click();
+  await page.waitForFunction(()=>document.querySelector('[data-f=number]')?.value==='03973');
+  assert.equal(await page.locator('[data-f=customer]').inputValue(),'New Customer');
+  await page.locator('#new').click();
+  assert.equal(await page.locator('[data-f=number]').inputValue(),'03974',
+    'New draft must follow the highest shared invoice number');
   await page.locator('#teamSignOut').click();
   await page.locator('#teamLogin').waitFor({state:'visible',timeout:12000});
   assert.equal(await page.locator('#teamLogin').isVisible(),true);
