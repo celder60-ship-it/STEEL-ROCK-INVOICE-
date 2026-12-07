@@ -134,6 +134,26 @@
    window.addEventListener('afterprint',()=>document.body.classList.remove('duty-print'),{once:true});
    window.print();
  };
+ // Shared write path for one-tap status changes. Keep the manual editor and
+ // its backups in sync rather than writing another copy of duty records.
+ window.SteelRockDutyLog={
+   appendQuickPeriods(periods){
+     if(!Array.isArray(periods)||periods.some(r=>!core.valid(r)))
+       return {ok:false,error:'Invalid duty period. Please review the times manually.'};
+     if(periods.length===0)return {ok:true};
+     const next=[...db.entries,...periods];
+     if(!core.validBackup(next))return {ok:false,error:'A saved duty period overlaps this timer. Correct the overlapping record before switching.'};
+     const old=db.entries;db.entries=next;
+     if(!save()){db.entries=old;return {ok:false,error:'Could not save duty periods. Check device storage before continuing.'}}
+     // Show the recorded date and refresh all original daily views.
+     if(core.sameEmployee(employee(),periods[0].employee)){
+       get('dutyDate').value=periods[periods.length-1].date;
+       reset();render();
+     }
+     return {ok:true};
+   },
+   refresh:render
+ };
  get('dutyDate').value=(()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')})();
  reset();render();
 })();
