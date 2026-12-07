@@ -74,7 +74,13 @@
   function requireProfile(){if(!profile?.active)throw authError('Sign in to Steel Rock team sync.')}
   async function listInvoices(){
     requireProfile();
-    return request('/rest/v1/steel_rock_invoices?select=id,created_by,employee_name,invoice_number,data,created_at,updated_at,version&order=updated_at.desc&limit=1000');
+    const result=[];
+    for(let offset=0;;offset+=1000){
+      const batch=await request('/rest/v1/steel_rock_invoices?select=id,created_by,employee_name,invoice_number,data,created_at,updated_at,version&order=updated_at.desc,id.desc&limit=1000&offset='+offset);
+      result.push(...batch);
+      if(batch.length<1000)break;
+    }
+    return result;
   }
   async function getInvoice(id){
     requireProfile();
