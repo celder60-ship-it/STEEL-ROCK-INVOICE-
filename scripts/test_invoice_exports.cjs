@@ -20,6 +20,7 @@ async function main(){
   page.on('pageerror',e=>errors.push(e.message));
   page.on('dialog',d=>{ if(d.type()==='alert')errors.push(d.message());return d.accept(); });
   await page.goto('http://127.0.0.1:'+server.address().port+'/');
+  await page.locator('#employee-name').fill('Test Employee');
   await page.locator('[data-f=number]').fill('90001');
   await page.locator('[data-f=date]').fill('2026-11-18');
   await page.locator('[data-f=customer]').fill('Export Test Customer');
@@ -29,8 +30,11 @@ async function main(){
   await page.locator('#remove-last').click();
   assert.equal(await page.locator('#rows tr').count(),17);
   assert.match(await page.locator('#subtotal').innerText(),/1,150\.00/);
-  assert.match(await page.locator('#psttotal').innerText(),/57\.50/);
+  assert.match(await page.locator('#gsttotal').innerText(),/57\.50/);
   assert.match(await page.locator('#total').innerText(),/1,207\.50/);
+  assert.equal(await page.locator('.totals').innerText().then(x=>x.includes('GST 5%')),true);
+  await page.locator('#save').click();
+  assert.match(await page.locator('#saved').innerText(),/Employee: Test Employee/);
   for(const [id,ext] of [['save-pdf','pdf'],['save-image','png']]){
    const pending=page.waitForEvent('download',{timeout:30000});
    await page.locator('#'+id).click();

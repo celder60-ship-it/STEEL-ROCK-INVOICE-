@@ -23,6 +23,10 @@ jobs:
         env:
           NODE_PATH: /tmp/steel-rock-export-test/node_modules
         run: node scripts/test_invoice_exports.cjs
+      - name: Verify employer login, employee filters, cloud edits and GST
+        env:
+          NODE_PATH: /tmp/steel-rock-export-test/node_modules
+        run: node scripts/test_employer_cloud.cjs
       - name: Verify one-page PDF geometry and PNG resolution
         run: |
           python3 -m venv /tmp/export-verify

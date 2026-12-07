@@ -137,7 +137,7 @@
     border(ctx,left,footerY,noteW,footH);label(ctx,'NOTES / PAYMENT INSTRUCTIONS',left+6,footerY+6,8,true);
     fit(ctx,inv.notes,left+6,footerY+19,noteW-12,footH-24,10);
     const totalsData=totals(inv);
-    [['SUBTOTAL',fmt(totalsData.subtotal)],['PST 5%',fmt(totalsData.pst)],['TOTAL DUE (CAD)',fmt(totalsData.total)]].forEach(([name,value],i)=>{
+    [['SUBTOTAL',fmt(totalsData.subtotal)],['GST 5%',fmt(totalsData.gst)],['TOTAL DUE (CAD)',fmt(totalsData.total)]].forEach(([name,value],i)=>{
       const yy=footerY+i*23;
       if(i===2){ctx.fillStyle='#171717';ctx.fillRect(totX,yy,totW,23);ctx.fillStyle='#fff';font(ctx,10,true);ctx.textBaseline='middle';ctx.textAlign='left';ctx.fillText(name,totX+6,yy+11.5);ctx.textAlign='right';ctx.fillText(value,right-6,yy+11.5);ctx.textAlign='left'}
       else{border(ctx,totX,yy,totW,23);label(ctx,name,totX+6,yy+7,8,true);fit(ctx,value,totX+100,yy+6,totW-106,17,10,true,'right')}
