@@ -74,7 +74,7 @@ async function main(){
   const link=page.locator('.card').first().locator('a.action');
   await link.click();
   await page.locator('#employee-name').waitFor();
-  await page.waitForFunction(()=>document.querySelector('[data-f=number]')?.value==='03959');
+  await page.waitForFunction(()=>document.querySelector('#employee-name')?.value==='Employee Alpha' && document.querySelector('[data-f=customer]')?.value==='First Customer');
   assert.equal(await page.locator('#employee-name').inputValue(),'Employee Alpha');
   assert.equal(await page.locator('#gsttotal').innerText(),'$28.75');
   assert.equal(await page.locator('#employee-name').getAttribute('readonly')!==null,true);
