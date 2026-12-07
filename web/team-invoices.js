@@ -133,9 +133,62 @@
    const count=teamRows.filter(row=>row.created_by===userId).length;
    el.textContent=count+' shared invoice'+(count===1?'':'s');
  }
+ // Counts reflect saved invoices only: shared records created by this employee,
+ // plus distinct local-only invoices. Drafts and colleagues' invoices are excluded.
+ function savedInvoiceSubtotalCents(inv){
+   if(!Array.isArray(inv?.rows))return null;
+   try{
+     const amount=inv.rows.reduce((sum,row,index)=>sum+lineCents(inv,index),0);
+     return Number.isSafeInteger(amount)?amount:null;
+   }catch(error){return null}
+ }
+ function updateDashboard(){
+   const userId=cloud.user?.id,profile=cloud.profile;
+   if(!userId||!profile)return;
+   const ownShared=teamRows.filter(row=>row.created_by===userId);
+   // A local backup may be missing cloudId even when the same document exists
+   // in the shared library. Match stable IDs and the exact number/date before
+   // counting local-only copies to avoid overstating invoiced revenue.
+   const localOnly=db.invoices.filter(i=>
+     !i.cloudId&&String(i.employeeName||'').trim().toLocaleLowerCase()===
+       String(profile.display_name||'').trim().toLocaleLowerCase()&&
+     !ownShared.some(row=>
+       (i.id&&row.data?.id===i.id)||
+       (i.number&&String(i.number)===String(row.invoice_number)&&
+         i.date&&String(i.date)===String(row.data?.date))));
+   const ownInvoices=[...ownShared.map(row=>row.data),...localOnly];
+   const month=new Date();
+   const currentMonth=String(month.getFullYear())+'-'+String(month.getMonth()+1).padStart(2,'0');
+   const thisMonth=ownInvoices.filter(invoice=>String(invoice?.date||'').slice(0,7)===currentMonth);
+   const moneySum=records=>{
+     let cents=0,missing=0;
+     for(const invoice of records){
+       const value=savedInvoiceSubtotalCents(invoice);
+       if(value===null)missing++;else cents+=value;
+     }
+     return {cents,missing};
+   };
+   const allMoney=moneySum(ownInvoices),monthMoney=moneySum(thisMonth);
+   const cad=cents=>new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(cents/100);
+   const set=(id,value)=>{const el=$(id);if(el)el.textContent=String(value)};
+   set('myInvoiceTotal',ownInvoices.length);
+   set('mySharedTotal',ownShared.length);
+   set('myMonthTotal',thisMonth.length);
+   set('myInvoicedTotal',allMoney.missing?'—':cad(allMoney.cents));
+   set('myMonthInvoiced',monthMoney.missing?'—':cad(monthMoney.cents));
+   const warning=allMoney.missing?
+     allMoney.missing+' invoice'+(allMoney.missing===1?'':'s')+' missing valid line items: amount totals unavailable.':
+     '';
+   set('dashboardStatus',(localOnly.length?
+     localOnly.length+' local-only invoice'+(localOnly.length===1?'':'s')+' included. ':'')+
+     warning+(warning?' ':'')+
+     'Invoiced amounts are before GST, not payment received or take-home earnings. Unsaved drafts excluded.');
+ }
+ window.SteelRockDashboard={refresh:updateDashboard};
  function showTeam(){
    renderEmployeeBubbles();
    updateMenuInvoiceCount();
+   updateDashboard();
    list.replaceChildren();
    const query=$('teamSearch').value.trim().toLowerCase();
    const scoped=selectedEmployee===null?teamRows:teamRows.filter(row=>row.created_by===selectedEmployee);

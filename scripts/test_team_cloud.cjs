@@ -80,7 +80,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   });
   const page=await context.newPage();
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  page.on('dialog',async d=>{await d.accept()});
+  page.on('dialog',async d=>{await d.accept(d.type()==='prompt'?'Boiler service':undefined)});
   await page.goto(rootUrl+'/');
   assert.equal(await page.locator('#teamLogin').isVisible(),true);
   assert.equal(await page.locator('#cloudPanel,#employerLink').count(),0);
@@ -99,6 +99,12 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   await page.locator('#welcomeTitle').waitFor({state:'visible',timeout:12000});
   assert.equal(await page.locator('#loginScreen').isVisible(),false,'Session restored without another login');
   assert.match(await page.locator('#signedInName').textContent(),/Employee Alpha/);
+  // The dashboard counts only the signed-in employee's invoices and excludes GST.
+  await page.waitForFunction(()=>document.querySelector('#myInvoicedTotal')?.textContent.includes('100.00'));
+  assert.match(await page.locator('#myInvoiceTotal').textContent(),/^1$/);
+  assert.match(await page.locator('#mySharedTotal').textContent(),/^1$/);
+  assert.match(await page.locator('#myInvoicedTotal').textContent(),/\$100\.00/);
+
   await page.locator('#menuToggle').click();
   await page.waitForFunction(()=>document.querySelector('#menuInvoiceCount')?.textContent.includes('1 shared invoice'));
   assert.match(await page.locator('#drawerIdentity').textContent(),/Employee Alpha/);
@@ -160,6 +166,12 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   assert.match(await page.locator('[data-i="1"][data-r=description]').inputValue(),/20%/);
   assert.equal(await page.locator('[data-i="1"][data-r=price]').inputValue(),'0.00','New fuel rate starts at zero until the first line has a price');
   await page.locator('[data-f=customer]').fill('New Customer');
+  // Use the browser's current month so this is a durable month-to-date test.
+  await page.locator('[data-f=date]').fill(await page.evaluate(()=>{
+    const d=new Date();
+    return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+  }));
+
   await page.locator('[data-i="0"][data-r=qty]').fill('2');
   await page.locator('[data-i="0"][data-r=price]').fill('50');
   await page.locator('#save').click();
@@ -167,6 +179,14 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   assert.equal(items.length,3);
   assert.equal(items[0].employee_name,'Employee Alpha');
   assert.equal(items[0].data.customer,'New Customer');
+  assert.match(await page.locator('#myInvoiceTotal').textContent(),/^2$/);
+  assert.match(await page.locator('#myInvoicedTotal').textContent(),/\$220\.00/,
+    'Own 100 + new invoice 100 plus 20% fuel, excluding GST');
+  assert.match(await page.locator('#myMonthInvoiced').textContent(),/\$120\.00/,
+    'Monthly revenue counts current month invoice before GST');
+  // The newly shared invoice is also saved locally. Never count it twice.
+  assert.equal(await page.locator('#myInvoiceTotal').textContent(),'2');
+
   assert.match(await page.locator('#saved').textContent(),/Employee: Employee Alpha/);
   assert.equal(await page.locator('#save').isEnabled(),true);
   await page.locator('#menuToggle').click();
@@ -195,6 +215,21 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   await page.waitForFunction(()=>document.querySelector('[data-f=number]')?.value==='03973');
   assert.equal(await page.locator('[data-f=customer]').inputValue(),'New Customer');
   assert.equal(await page.locator('#menuToggle').getAttribute('aria-expanded'),'false','Opening a saved invoice closes the employee folder drawer');
+  // Save a repeat-job template from a real invoice, then create a fresh draft.
+  await page.locator('#menuToggle').click();
+  await page.locator('#menuTemplates > summary').click();
+  await page.locator('#templateSave').click();
+  await page.waitForFunction(()=>document.querySelector('#templateChoice')?.options.length===2);
+  await page.locator('#templateApply').click();
+  assert.equal(await page.locator('[data-f=customer]').inputValue(),'',
+    'Customer details must never be copied into job templates');
+  assert.equal(await page.locator('[data-f=number]').inputValue(),'03974',
+    'A template creates a new document with the next invoice number');
+  assert.equal(await page.locator('[data-i="0"][data-r=price]').inputValue(),'50',
+    'Job pricing is preserved in the template');
+  assert.equal(await page.locator('[data-i="0"][data-r=qty]').inputValue(),'2');
+  assert.match(await page.locator('[data-i="1"][data-r=description]').inputValue(),/20%/);
+
   await page.locator('#menuToggle').click();
   await page.locator('#new').click();
   assert.equal(await page.locator('[data-f=number]').inputValue(),'03974',
