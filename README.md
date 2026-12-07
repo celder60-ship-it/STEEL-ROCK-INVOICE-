@@ -54,6 +54,12 @@ The manager code can be rotated from the generator at any time. Keep it in a pas
 - Local save, reopen, delete, duplicate, line editing, JSON backup and restore.
 - Shared team invoice list with searching by employee name, customer or invoice number, and read-only access to invoices created by others.
 
+## Shared invoice date order
+
+The **SHARED TEAM INVOICES** list is explicitly sorted **oldest to newest by the original invoice date**, not the time an employee uploaded or edited the record. The date is displayed on each invoice card and a date-range indicator shows which numbers begin and end the displayed list. Employee bubbles use the same chronological order, and the app's separate **Saved on this device** list also shows dates and distinguishes shared copies from local-only records.
+
+For the 15 imported Cody Elder invoices, the date/number sequence is **November 16, 2026 = 03959** through **December 6, 2026 = 03973**; subsequent newly created shared invoices follow the server sequence starting at **03974**. If you see an old order on an installed iPhone/Android Home Screen app, **refresh the app then tap Refresh shared invoices**. The client cache is updated with this release. Previously printed PDFs or old local-only records are not silently renumbered.
+
 ## Corrected historical invoice numbering
 
 A reverse-order upload of 15 existing invoices temporarily assigned the newest invoice the lowest number. On December 6, 2026, the shared database numbering was corrected by **invoice date in chronological order**, without deleting or duplicating invoices:

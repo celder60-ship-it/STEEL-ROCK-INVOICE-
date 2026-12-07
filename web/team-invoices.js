@@ -115,16 +115,30 @@
    bubble({userId:null,name:'All employees',count:total});
    for(const person of people)bubble(person);
  }
+ function workDateLabel(value){
+   const date=String(value||'').trim();
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return date||'Date not set';
+   const stamp=Date.parse(date+'T12:00:00Z');
+   return Number.isFinite(stamp)?
+     new Intl.DateTimeFormat('en-CA',{timeZone:'UTC',year:'numeric',month:'short',day:'numeric'}).format(new Date(stamp)):
+     date;
+ }
  function showTeam(){
    renderEmployeeBubbles();
    list.replaceChildren();
    const query=$('teamSearch').value.trim().toLowerCase();
    const scoped=selectedEmployee===null?teamRows:teamRows.filter(row=>row.created_by===selectedEmployee);
    const visible=scoped.filter(row=>[row.employee_name,row.invoice_number,row.data?.customer,row.data?.date,row.data?.location]
-     .some(v=>String(v||'').toLowerCase().includes(query)));
+     .some(v=>String(v||'').toLowerCase().includes(query))).sort(cloud.compareInvoiceDates);
    $('teamCount').textContent=scoped.length+' invoice'+(scoped.length===1?'':'s')+
      (selectedEmployee===null?' from all employees':' for selected employee')+
      ' · '+visible.length+' shown';
+   $('teamDateOrder').textContent=visible.length?
+     'Oldest to newest by invoice date: '+
+       workDateLabel(visible[0]?.data?.date)+' (#'+visible[0].invoice_number+') → '+
+       workDateLabel(visible[visible.length-1]?.data?.date)+' (#'+visible[visible.length-1].invoice_number+')':
+     'Sorted by invoice date · oldest first';
+
    if(!visible.length){
      const p=document.createElement('p');p.className='hint';
      p.textContent=selectedEmployee!==null&&!scoped.length?
@@ -136,7 +150,7 @@
      const b=document.createElement('button');b.type='button';
      const title=document.createElement('b');title.textContent='Invoice '+row.invoice_number;
      const info=document.createElement('small');
-     info.textContent=(row.data?.customer||'No customer')+' · '+(row.data?.date||'No date');
+     info.textContent='Date: '+workDateLabel(row.data?.date)+' · '+(row.data?.customer||'No customer');
      const who=document.createElement('small');
      who.textContent='Employee: '+(row.employee_name||'Unassigned')+
        (row.created_by===cloud.user?.id?' · Yours':' · View only');
@@ -330,6 +344,7 @@
    await cloud.signOut();
    teamRows=[];linkedEmployees=[];selectedEmployee=null;
    list.replaceChildren();$('teamEmployeeBubbles').replaceChildren();
+   $('teamDateOrder').textContent='Sorted by invoice date · oldest first';
    $('teamEmployeesSummary').textContent='Select an employee to see their invoices.';
    // Do not leave team-only copies available without an authenticated session.
    db.invoices=db.invoices.filter(i=>!i.cloudId||i.cloudSyncPending);

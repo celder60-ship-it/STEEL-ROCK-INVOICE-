@@ -24,9 +24,12 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
     rows:[{qty:'1',description:'Field service',price:'100',unit:'hr'}]}
  });
  const items=[
-  invoice(uid,'Employee Alpha','03959','Alpha Customer','33333333-3333-4333-8333-333333333333'),
-  invoice(another,'Employee Beta','03960','Beta Customer','44444444-4444-4444-8444-444444444444')
+  // Deliberately supplied in reverse work-date order, matching the old bug.
+  invoice(another,'Employee Beta','03972','Beta Customer','44444444-4444-4444-8444-444444444444'),
+  invoice(uid,'Employee Alpha','03959','Alpha Customer','33333333-3333-4333-8333-333333333333')
  ];
+ items[0].data.date='2026-12-05';
+ items[1].data.date='2026-11-16';
  let browser;
  try{
   browser=await chromium.launch({headless:true});
@@ -87,6 +90,11 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   await page.locator('#teamLogin button').click();
   await page.locator('#teamList button').first().waitFor({state:'visible',timeout:12000});
   assert.equal(await page.locator('#teamList button').count(),2);
+  assert.match(await page.locator('#teamList button').first().innerText(),/03959/);
+  assert.match(await page.locator('#teamList button').last().innerText(),/03972/);
+  assert.match(await page.locator('#teamList button').first().innerText(),/Nov 16, 2026/);
+  assert.match(await page.locator('#teamList button').last().innerText(),/Dec 5, 2026/);
+  assert.match(await page.locator('#teamDateOrder').innerText(),/Oldest to newest by invoice date/);
   assert.match(await page.locator('#teamList').innerText(),/Employee Alpha/);
   assert.match(await page.locator('#teamList').innerText(),/Employee Beta/);
   const bubbles=page.locator('#teamEmployeeBubbles button');
@@ -136,11 +144,15 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   // update local saved cards without duplicating or losing invoice content.
   items[0].invoice_number='03973';
   items[0].data.number='03973';
+  items[0].data.date='2026-12-06';
   items[0].version=2;
   await page.locator('#teamRefresh').click();
   await page.waitForFunction(()=>document.querySelector('#saved')?.textContent.includes('03973'),undefined,{timeout:12000});
   assert.match(await page.locator('#saved').innerText(),/03973/);
   assert.equal(await page.locator('#saved button').count(),1,'Cloud refresh must not create duplicate saved invoices');
+  assert.match(await page.locator('#teamList button').first().innerText(),/03959/);
+  assert.match(await page.locator('#teamList button').last().innerText(),/03973/);
+  assert.match(await page.locator('#teamDateOrder').innerText(),/Nov 16, 2026.*Dec 6, 2026/);
   await page.locator('#saved button').filter({hasText:'03973'}).click();
   await page.waitForFunction(()=>document.querySelector('[data-f=number]')?.value==='03973');
   assert.equal(await page.locator('[data-f=customer]').inputValue(),'New Customer');

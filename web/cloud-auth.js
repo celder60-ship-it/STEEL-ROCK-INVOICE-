@@ -107,6 +107,20 @@
     }
     return employees;
   }
+  // Sort by the date written ON the invoice, not the time the record
+  // was uploaded or corrected in the database. A reverse-order upload
+  // previously made Dec 6 (#03973) appear beside older work dates.
+  function compareInvoiceDates(a,b){
+    const dateOf=r=>{
+      const d=String(r?.data?.date||'').trim();
+      return /^\d{4}-\d{2}-\d{2}$/.test(d)?d:'9999-12-31';
+    };
+    const dates=dateOf(a).localeCompare(dateOf(b));
+    if(dates)return dates;
+    const aNum=Number(a?.invoice_number),bNum=Number(b?.invoice_number);
+    if(Number.isFinite(aNum)&&Number.isFinite(bNum)&&aNum!==bNum)return aNum-bNum;
+    return String(a?.id||'').localeCompare(String(b?.id||''));
+  }
   async function listInvoices(){
     requireProfile();
     const result=[];
@@ -115,7 +129,7 @@
       result.push(...batch);
       if(batch.length<1000)break;
     }
-    return result;
+    return result.sort(compareInvoiceDates);
   }
   async function getInvoice(id){
     requireProfile();
@@ -159,7 +173,7 @@
     return inv;
   }
   window.SteelRockCloud={
-    configured,signInWithEmployeeId,normalizeEmployeeId,signOut,restore,listInvoices,listEmployees,getInvoice,saveInvoice,deleteInvoice,normalize,
+    configured,signInWithEmployeeId,normalizeEmployeeId,signOut,restore,listInvoices,listEmployees,compareInvoiceDates,getInvoice,saveInvoice,deleteInvoice,normalize,
     onChange(fn){listeners.push(fn)},get profile(){return profile},get user(){return session?.user||null}
   };
 })();
