@@ -27,10 +27,14 @@ jobs:
         env:
           NODE_PATH: /tmp/steel-rock-export-test/node_modules
         run: node scripts/test_team_cloud.cjs
-      - name: Verify SMS-only phone login and unapproved-user rejection
+      - name: Verify employee ID login and inactive-account rejection
         env:
           NODE_PATH: /tmp/steel-rock-export-test/node_modules
-        run: node scripts/test_phone_login.cjs
+        run: node scripts/test_employee_id_login.cjs
+      - name: Verify protected staff code generator
+        env:
+          NODE_PATH: /tmp/steel-rock-export-test/node_modules
+        run: node scripts/test_staff_generator.cjs
       - name: Verify one-page PDF geometry and PNG resolution
         run: |
           python3 -m venv /tmp/export-verify

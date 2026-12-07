@@ -1,57 +1,52 @@
-# Steel Rock Invoice — Phone Login & Shared Team Library
+# Steel Rock Invoice — Employee ID & Access Code Login
 
-Steel Rock Energy Services Ltd. employee invoice app for iPhone, Android, and computers.
+Steel Rock Energy Services Ltd. standalone invoice app for iPhone, Android and PC with an in-app shared team invoice library. Employees **do not need email addresses or phone numbers**.
 
-## Use the app
+## Web app links
 
-**iPhone, Android web, PC:** https://celder60-ship-it.github.io/STEEL-ROCK-INVOICE-/
+- **Employee invoice app:** https://celder60-ship-it.github.io/STEEL-ROCK-INVOICE-/
+- **Protected employee ID/code generator:** https://celder60-ship-it.github.io/STEEL-ROCK-INVOICE-/admin/
 
-On iPhone Safari: **Share → Add to Home Screen**. Installable Android APK builds and unsigned native iPhone IPA are under GitHub Actions. The native IPA still needs Apple signing.
+Open the employee app in Safari on iPhone and use **Share → Add to Home Screen**. Android APK and unsigned native iPhone IPA are built with GitHub Actions. Native iPhone IPA installation needs valid Apple signing.
 
-The app does **not** have a separate employer dashboard.
+## How to generate an employee login
 
-## Phone number and SMS sign-in
+1. Open the **protected code generator** link above. Unlock it with the private **administrator code** supplied separately to the project's administrator. **Never include this manager code in messages sent to employees.**
+2. Enter an employee's real name and choose **Generate Employee ID & Code**.
+3. The generator creates a unique ID like `SR-XXXXXXXX` and a randomly generated 20-character access code, shown in five groups of four characters. The code is shown **only during creation or reset**, not again in the employee list.
+4. Tap **Copy employee login message** to copy the employee's name, their ID, their private access code, and the employee web app link. Send that message only to the intended employee.
+5. The employee opens the main app, enters the ID and code under **SHARED TEAM INVOICES**, and signs in. Their invoices can then be saved to the secure shared team library.
 
-The shared-invoice login uses **mobile phone number + a six-digit text message code**, without requiring an email address or password.
+The manager page also lists employee IDs, permits **Disable/Enable account**, and lets the administrator **Reset access code** for a lost or compromised code. Old code stops working for **new sign-ins** after a reset; a device already signed in may remain active until its session expires. Disabling the employee immediately prevents shared invoice access through the database rules. The administrator can also rotate the manager code using the security section of the generator page.
 
-1. An administrator first approves the employee's **name and mobile number** in `private.steel_rock_phone_allowlist` in the secure Supabase database. Phone numbers must be in E.164 international format (e.g. Canadian `+1...`).
-2. The employee opens **SHARED TEAM INVOICES**, enters their mobile number, and taps **Text me a sign-in code**.
-3. Supabase sends a one-time verification code if **Phone authentication and an SMS provider** are enabled.
-4. The employee enters the six-digit code and taps **Verify & sign in**. After Supabase confirms the phone number, the server activates the employee's own profile **only if the number was preapproved**.
-5. Authorized employees see the shared invoice library and can save their invoices to it. Others' invoices can be viewed, printed or exported, but only the creator can edit/delete their own invoices.
+## Credentials and security
 
-Approval is verified by a database trigger and RLS. Public signup or proving control of a random phone number **does not** grant team access.
+The manager code is generated privately and stored on the server as a SHA-256 hash, not as readable plaintext. Do not store it or employee access codes in GitHub, screenshots, shared messages, or public links.
 
-### SMS provider configuration required
+Each employee ID corresponds to a separate Supabase Auth account with an **internal, non-deliverable identifier** used solely by Supabase authentication. The app never needs or requests the employee's real email or phone. The strong access code is the account's password. Auth handles credential verification and provides per-employee sessions.
 
-Phone sign-in requires additional account setup, which is **not completed by changing the app code**:
+The server-only Edge Function is `steel-rock-staff`, with source in `supabase/functions/steel-rock-staff/index.ts`. It uses a secret service credential **only on Supabase servers** for account creation, disabling, resetting, and listing users; the public webpage uses only the project publishable key. The Edge Function requires the manager code on every management action. Its JWT gateway check is disabled because it validates the independently secured administrator code inside the function. Without the administrator code, it cannot generate or manage accounts.
 
-- Open [Supabase Authentication → Providers](https://supabase.com/dashboard/project/snubtbbtvrxkpqxzydva/auth/providers), select **Phone**, and enable it.
-- Connect a supported SMS provider such as **Twilio, MessageBird or Vonage**, supplying its credentials only in Supabase's private Dashboard settings. **Never publish SMS credentials or service-role keys in GitHub or the mobile app.**
-- Set appropriate SMS sending quotas, rate limits and CAPTCHA to reduce abuse and SMS charges. Provider SMS delivery **can have charges**. Confirm the provider's terms and costs before enabling.
-- Approve employee numbers privately in `private.steel_rock_phone_allowlist`. See the example in [supabase/phone_otp_employee_access.sql](supabase/phone_otp_employee_access.sql). No real phone numbers are committed to this repository.
+The employee directory and manager-code hash tables have **RLS enabled** and no grants to public/anonymous/normal authenticated users. The existing Steel Rock invoice table uses RLS to permit active employee accounts to **read team invoices**, while only the original invoice creator can edit or delete their invoice. A plain web link does not grant invoice access.
 
-**Current rollout status:** The app and database have phone-OTP code and the verified-number approval mechanism, but at the last check there were **zero approved phone numbers and zero Auth users**. The previously prepared email invitation was retired. Live text-message delivery has **not been verified** and requires a configured SMS provider and approved real employee number. Automated OTP tests use simulated server responses; they do not send SMS.
+The manager code can be rotated from the generator at any time. Keep it in a password manager and do not share it with employees. For accounts created with an earlier SMS/email flow, use a reviewed migration; this project had zero active Auth users and zero shared invoices before the switch, so the old unused SMS approval setup was retired.
 
-### Shared invoice saving
+## Invoice features preserved
 
-- Press **Save invoice** when signed in to store it locally and attempt a shared cloud save.
-- Newly uploaded invoices get a unique sequence number from the server.
-- Press **Refresh shared invoices** to retrieve teammates' invoices. The shared list is searchable by employee, customer and invoice number.
-- The **Upload local invoices** button migrates older saved invoices after a confirmation prompt. Old local numbers may be replaced by server-assigned numbers.
-- If disconnected or the SMS service is not configured, the local invoice editor remains usable. Saved invoices are stored in the current phone's local storage and **are not automatically shared** until a successful cloud upload.
+- Full editable invoice layout, business details, logo, pumpjack watermark.
+- Employee name on every saved invoice bubble.
+- **5% GST instead of PST** and automatic 15% fuel surcharge.
+- PDF Letter-size export and high-resolution PNG export.
+- iPhone **Save Image / Photos** workflow.
+- Local save, reopen, delete, duplicate, line editing, JSON backup and restore.
+- Shared team invoice list with searching by employee name, customer or invoice number, and read-only access to invoices created by others.
 
-## Retained invoice features
+## Offline and data safety
 
-- Original Steel Rock invoice print layout, logo and pumpjack watermark.
-- **Employee name** on each saved invoice bubble.
-- **5% GST instead of PST**, plus automatic 15% fuel surcharge.
-- Editable invoice lines, customer/site details, print, save, duplicate and delete.
-- Letter-size PDF export, high-resolution PNG image, iPhone Share / Save to Photos.
-- Local JSON backup and restore.
+An invoice can be saved locally when offline, but shared team upload and login require internet. If an upload fails, the app keeps the local draft and indicates a pending upload. Signed-in employees can use **Upload local invoices** to move existing records into the team database; new cloud invoice numbers may replace old local numbers.
 
-## Data safety
+**Back up invoices before uninstalling or clearing app data.** The old local records are preserved by this upgrade. The separate employer dashboard stays removed; the independent Timesheet project is unchanged.
 
-Invoices are still cached locally on the phone, even if syncing is temporarily unavailable. Back up before deleting the app, changing phones or clearing Safari data. Do not share phone OTPs with coworkers or administrators.
+## Verification
 
-The independent **Timesheet** app is unchanged. The separate **Employer Dashboard** remains removed.
+GitHub Actions browser tests cover login-code validation, approved/disabled access, shared invoice attribution, PDF/PNG exports, and the protected employee generator. Real live administrator account creation must also be verified against Supabase Auth after first use. No phone SMS provider is needed.

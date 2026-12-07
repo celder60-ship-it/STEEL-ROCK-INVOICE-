@@ -13,7 +13,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
  const rootUrl='http://127.0.0.1:'+server.address().port;
  const uid='11111111-1111-4111-8111-111111111111';
  const another='22222222-2222-4222-8222-222222222222';
- let version=1, next=3959, otpRequests=0;
+ let version=1, next=3959;
  const invoice=(owner,employee,number,customer,id)=>({
   id,created_by:owner,employee_name:employee,invoice_number:number,created_at:'2026-12-06T20:00:00Z',
   updated_at:'2026-12-06T20:00:00Z',version:1,
@@ -38,14 +38,13 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
      'access-control-allow-methods':'GET,POST,PATCH,DELETE,OPTIONS'};
    if(req.method()==='OPTIONS')return route.fulfill({status:204,headers:cors});
    let response=null,status=200;
-   if(url.pathname==='/auth/v1/otp'){
-    const body=req.postDataJSON();assert.equal(body.phone,'+14035550101');
-    otpRequests++;response={};
-   }else if(url.pathname==='/auth/v1/verify'){
-    const body=req.postDataJSON();
-    assert.deepEqual(body,{phone:'+14035550101',token:'123456',type:'sms'});
-    response={access_token:'mock-token',refresh_token:'mock-refresh',expires_in:3600,user:{id:uid,phone:'+14035550101'}};
-   }else if(url.pathname==='/auth/v1/token')response={access_token:'mock-token',refresh_token:'mock-refresh',expires_in:3600,user:{id:uid,phone:'+14035550101'}};
+   if(url.pathname==='/auth/v1/token'){
+     assert.equal(req.method(),'POST');
+     const body=req.postDataJSON();
+     assert.deepEqual(body,{email:'srabcdefg2@accounts.steelrock.example',password:'ABCD-EFGH-JKLM-NPQR-STUV'});
+     response={access_token:'mock-token',refresh_token:'mock-refresh',expires_in:3600,
+       user:{id:uid,email:body.email}};
+   }
    else if(url.pathname==='/rest/v1/invoice_profiles')response=[{user_id:uid,display_name:'Employee Alpha',active:true,role:'employee'}];
    else if(url.pathname==='/rest/v1/steel_rock_invoices'){
     if(req.method()==='GET')response=items;
@@ -73,13 +72,10 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   await page.goto(rootUrl+'/');
   assert.equal(await page.locator('#teamLogin').isVisible(),true);
   assert.equal(await page.locator('#cloudPanel,#employerLink').count(),0);
-  assert.equal(await page.locator('#teamEmail,#teamPassword,#teamInviteSetup').count(),0);
-  await page.locator('#teamPhone').fill('(403) 555-0101');
+  assert.equal(await page.locator('#teamEmail,#teamPhone,#teamCode,#teamVerify').count(),0);
+  await page.locator('#teamEmployeeId').fill('SR-ABCDEFG2');
+  await page.locator('#teamAccessCode').fill('ABCD-EFGH-JKLM-NPQR-STUV');
   await page.locator('#teamLogin button').click();
-  await page.locator('#teamVerify').waitFor({state:'visible',timeout:12000});
-  assert.equal(otpRequests,1);
-  await page.locator('#teamCode').fill('123456');
-  await page.locator('#teamVerify button[type=submit]').click();
   await page.locator('#teamList button').first().waitFor({state:'visible',timeout:12000});
   assert.equal(await page.locator('#teamList button').count(),2);
   assert.match(await page.locator('#teamList').innerText(),/Employee Alpha/);
@@ -111,7 +107,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   assert.equal(await page.locator('#teamLogin').isVisible(),true);
   assert.equal(await page.locator('#teamList button').count(),0);
   assert.equal(errors.length,0,errors.join('\n'));
-  console.log('SMS login, six-digit code, shared team list, creator-only edits and logout passed.');
+  console.log('Employee ID + access code, shared team list, creator-only editing and logout passed.');
   await context.close();
  }finally{if(browser)await browser.close();server.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});
