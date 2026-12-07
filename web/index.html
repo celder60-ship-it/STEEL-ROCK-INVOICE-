@@ -98,6 +98,14 @@ aside{background:#f9f9f9}
     <label>Email<input id="teamEmail" type="email" autocomplete="username" required></label>
     <label>Password<input id="teamPassword" type="password" autocomplete="current-password" required></label>
     <button type="submit" class="primary">Sign in</button>
+    <p class="hint">First time? Ask the app administrator to send you an email invitation. Follow the invitation link, set your password, then sign in.</p>
+  </form>
+  <form id="teamInviteSetup" hidden autocomplete="off">
+    <h2>FINISH ACCOUNT SETUP</h2>
+    <p class="hint">Your invitation was verified. Choose a private password for your Steel Rock employee account.</p>
+    <label>New password (12+ characters)<input id="teamInvitePassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+    <label>Confirm password<input id="teamInviteConfirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+    <button type="submit" class="primary">Set password & activate</button>
   </form>
   <div id="teamAccount" hidden>
     <p id="teamIdentity" class="hint"></p>
@@ -183,4 +191,4 @@ if (window.InvoiceAndroid) {
   document.querySelector('#backup').onclick=()=>{db.draft=current;InvoiceAndroid.saveBackup(JSON.stringify(db,null,2));};
 }
 if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
-</script><script src="cloud-config.js?v=14"></script><script src="cloud-auth.js?v=14"></script><script src="team-invoices.js?v=14"></script><script src="native-ios.js"></script><script src="invoice-export.js?v=9"></script></body></html>
+</script><script src="cloud-config.js?v=14"></script><script src="cloud-auth.js?v=15"></script><script src="team-invoices.js?v=15"></script><script src="native-ios.js"></script><script src="invoice-export.js?v=9"></script></body></html>
