@@ -42,17 +42,7 @@ public class MainActivity extends Activity {
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                // Allow only Supabase's HTTPS Auth/REST endpoints for
-                // authenticated employer/employee syncing. Other remote
-                // resources remain blocked in this bundled offline WebView.
-                String host = uri.getHost();
-                String remotePath = uri.getPath();
-                if ("https".equals(uri.getScheme()) && host != null &&
-                    host.endsWith(".supabase.co") && remotePath != null &&
-                    (remotePath.startsWith("/auth/v1/") || remotePath.startsWith("/rest/v1/"))) {
-                    return null;
-                }
-                if (!"https".equals(uri.getScheme()) || !"invoice.local".equals(host)) {
+                if (!"https".equals(uri.getScheme()) || !"invoice.local".equals(uri.getHost())) {
                     return emptyResponse();
                 }
                 String path = uri.getPath();
