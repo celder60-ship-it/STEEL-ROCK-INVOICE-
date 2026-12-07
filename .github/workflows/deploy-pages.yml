@@ -16,9 +16,16 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Check connected app assets
+        run: |
+          test -s web/cloud-config.js
+          test -s web/cloud-auth.js
+          test -s web/cloud-invoices.js
+          test -s web/employer/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ./web
