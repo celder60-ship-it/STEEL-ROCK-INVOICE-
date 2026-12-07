@@ -40,7 +40,19 @@ async function main(){
   await page.locator('[data-i="0"][data-r=qty]').fill('10');
   await page.locator('[data-i="0"][data-r=price]').fill('100');
   await page.locator('[data-i="0"][data-r=description]').fill('Field service test — invoice export');
+  const paperGeometry=()=>page.evaluate(()=>{
+    const paper=document.querySelector('.paper').getBoundingClientRect();
+    const watermark=document.querySelector('.watermark').getBoundingClientRect();
+    return {parent:document.querySelector('.watermark').parentElement.className,
+      width:Math.round(paper.width),height:Math.round(paper.height),
+      x:Math.round(watermark.x-paper.x),y:Math.round(watermark.y-paper.y),
+      markWidth:Math.round(watermark.width),markHeight:Math.round(watermark.height)};
+  });
+  const watermarkBefore=await paperGeometry();
   await page.locator('#remove-last').click();
+  assert.deepEqual(await paperGeometry(),watermarkBefore,
+    'Invoice page and original background must not shrink or move when a description line is removed');
+  assert.equal(watermarkBefore.parent,'paper','Watermark belongs to the invoice page, not the table');
   assert.equal(await page.locator('#rows tr').count(),17);
   assert.match(await page.locator('#subtotal').innerText(),/1,150\.00/);
   assert.match(await page.locator('#gsttotal').innerText(),/57\.50/);
