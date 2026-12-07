@@ -1,4 +1,4 @@
-/* Secure Steel Rock team invoice API. Uses Supabase SMS verification, per-user profile,
+/* Secure Steel Rock team invoice API. Uses employee IDs and access codes, per-user profile,
  * and server-side RLS. All active staff can read team invoices; only creators edit.
  */
 (function () {
@@ -7,10 +7,9 @@
   const base=String(opts.url||'').replace(/\/+$/,'');
   const apikey=String(opts.publishableKey||'');
   const configured=/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(base)&&apikey.length>15;
-  const STORAGE='steel-rock-phone-session-v1';
-  // Do not reuse old email/password sessions; invoice records stay untouched.
-  try{localStorage.removeItem('steel-rock-cloud-session-v1')}catch{}
-  let pendingPhone='';
+  const STORAGE='steel-rock-employee-session-v1';
+  // Retire old phone/email sessions without touching saved invoice records.
+  try{localStorage.removeItem('steel-rock-cloud-session-v1');localStorage.removeItem('steel-rock-phone-session-v1')}catch{}
   let session=null,profile=null;
   if(configured)try{const x=JSON.parse(localStorage.getItem(STORAGE));if(x?.access_token&&x?.refresh_token)session=x}catch{}
   const listeners=[];
@@ -52,46 +51,35 @@
     const id=encodeURIComponent(session.user.id);
     const rows=await request('/rest/v1/invoice_profiles?select=user_id,display_name,role,active&user_id=eq.'+id+'&limit=1');
     const p=rows?.[0];
-    if(!p?.active||!['employee','employer'].includes(p.role))throw authError('This phone number is not approved for Steel Rock invoices yet. Ask the app administrator to add your number.');
+    if(!p?.active||p.role!=='employee')throw authError('This employee ID is inactive. Ask the administrator to enable it.');
     profile=p;
     notify();
     return p;
   }
-  // SMS verification uses E.164 format. Canada/US 10-digit numbers get +1.
-  function normalizePhone(value){
-    const raw=String(value||'').trim();
-    const digits=raw.replace(/[^\d]/g,'');
-    let normalized=raw.startsWith('+')?('+'+digits):
-      digits.length===10?'+1'+digits:
-      digits.length===11&&digits.startsWith('1')?'+'+digits:'';
-    if(!/^\+[1-9]\d{7,14}$/.test(normalized))
-      throw authError('Enter a valid mobile number, including country code (for example +1 403 555 0123).');
-    return normalized;
+  function normalizeEmployeeId(value){
+    const raw=String(value||"").trim().toUpperCase().replace(/\s+/g,"");
+    // Accept "SR-XXXXXXXX" or pasted "SRXXXXXXXX".
+    const id=raw.startsWith("SR")&&!raw.startsWith("SR-")?"SR-"+raw.slice(2):raw;
+    if(!/^SR-[A-Z2-9]{8}$/.test(id))throw authError('Use an employee ID such as SR-ABCDEFG2.');
+    return id;
   }
-  async function requestPhoneCode(value){
-    const phone=normalizePhone(value);
-    await request('/auth/v1/otp',{method:'POST',body:{phone},token:false});
-    pendingPhone=phone;
-    return phone;
+  function normalizeCode(value){
+    const letters=String(value||"").toUpperCase().replace(/[^A-Z2-9]/g,"");
+    if(letters.length!==20)throw authError('Enter the 20-character employee access code.');
+    return letters.match(/.{1,4}/g).join("-");
   }
-  async function verifyPhoneCode(value){
-    if(!pendingPhone)throw authError('Request a text message code first.');
-    const token=String(value||'').trim();
-    if(!/^\d{6}$/.test(token))throw authError('Enter the six-digit SMS verification code.');
-    const response=await request('/auth/v1/verify',{
-      method:'POST',body:{phone:pendingPhone,token,type:'sms'},token:false
+  async function signInWithEmployeeId(employeeId,accessCode){
+    const id=normalizeEmployeeId(employeeId),code=normalizeCode(accessCode);
+    // Email address is an internal, non-deliverable Auth username only. No
+    // actual employee email address is needed or stored by the frontend.
+    const email=id.toLowerCase().replace(/-/g,"")+"@accounts.steelrock.example";
+    const response=await request('/auth/v1/token?grant_type=password',{
+      method:'POST',body:{email,password:code},token:false
     });
-    if(!response?.access_token||!response?.refresh_token)
-      throw authError('The SMS code did not return a valid login session.');
+    if(!response?.access_token||!response?.refresh_token)throw authError('Invalid employee ID or access code.');
     setSession({...response,expires_at:Math.floor(Date.now()/1000)+Number(response.expires_in||3600)});
-    pendingPhone='';
-    if(!session.user?.id) {
-      const user=await request('/auth/v1/user');
-      setSession({...session,user});
-    }
     profile=null;
     try{return await fetchProfile()}catch(error){
-      // Do not leave an unauthorized user logged in to team data.
       setSession(null);profile=null;notify();throw error;
     }
   }
@@ -158,7 +146,7 @@
     return inv;
   }
   window.SteelRockCloud={
-    configured,requestPhoneCode,verifyPhoneCode,normalizePhone,signOut,restore,listInvoices,getInvoice,saveInvoice,deleteInvoice,normalize,
+    configured,signInWithEmployeeId,normalizeEmployeeId,signOut,restore,listInvoices,getInvoice,saveInvoice,deleteInvoice,normalize,
     onChange(fn){listeners.push(fn)},get profile(){return profile},get user(){return session?.user||null}
   };
 })();
