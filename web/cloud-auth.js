@@ -54,6 +54,36 @@
     notify();
     return p;
   }
+  // Invitations are sent only through Supabase Auth Admin (not public signup).
+  // The invite confirmation redirects back to the app with a short-lived
+  // session in the URL hash; remove it from the URL as soon as it is read.
+  async function acceptInvitationFromUrl(){
+    if(typeof location==='undefined'||!location.hash)return false;
+    const data=new URLSearchParams(location.hash.replace(/^#/,''));
+    if(data.get('type')!=='invite')return false;
+    const access_token=data.get('access_token'),refresh_token=data.get('refresh_token');
+    if(!access_token||!refresh_token)throw authError('Invalid invitation link. Request a new email invitation.');
+    history.replaceState(null,'',location.pathname+location.search);
+    const expires_in=Math.max(1,Number(data.get('expires_in'))||3600);
+    setSession({access_token,refresh_token,expires_at:Math.floor(Date.now()/1000)+expires_in,invite_password_pending:true});
+    try{
+      const user=await request('/auth/v1/user');
+      if(!user?.id)throw authError('Invitation account could not be verified.');
+      setSession({...session,user});
+      profile=null;notify();
+      return true;
+    }catch(error){
+      setSession(null);
+      throw error;
+    }
+  }
+  async function finishInvitation(password){
+    if(!session?.invite_password_pending||!session?.user?.id)throw authError('Open your invitation link to set a password.');
+    if(typeof password!=='string'||password.length<12||password.length>128)throw authError('Use a password at least 12 characters long.');
+    await request('/auth/v1/user',{method:'PUT',body:{password}});
+    setSession({...session,invite_password_pending:false});
+    return await fetchProfile();
+  }
   async function signIn(email,password){
     const response=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password},token:false});
     setSession({...response,expires_at:Math.floor(Date.now()/1000)+Number(response.expires_in||3600)});
@@ -62,6 +92,7 @@
   }
   async function restore(){
     if(!configured||!session)return null;
+    if(session.invite_password_pending)return null;
     try{await getToken();return await fetchProfile()}
     catch(error){console.warn('Cloud sign-in needs attention:',error.message);profile=null;notify();return null}
   }
@@ -124,7 +155,7 @@
     return inv;
   }
   window.SteelRockCloud={
-    configured,signIn,signOut,restore,listInvoices,getInvoice,saveInvoice,deleteInvoice,normalize,
-    onChange(fn){listeners.push(fn)},get profile(){return profile},get user(){return session?.user||null}
+    configured,signIn,signOut,restore,acceptInvitationFromUrl,finishInvitation,listInvoices,getInvoice,saveInvoice,deleteInvoice,normalize,
+    onChange(fn){listeners.push(fn)},get profile(){return profile},get user(){return session?.user||null},get needsInvitePassword(){return Boolean(session?.invite_password_pending)}
   };
 })();
