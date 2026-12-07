@@ -11,7 +11,7 @@
  let teamRows=[],linkedEmployees=[],selectedEmployee=null,busy=false;
  const mine=inv=>Boolean(cloud.profile&&cloud.user?.id&&inv.cloudOwnerId===cloud.user.id);
  const readonly=()=>Boolean(current.cloudId&&!mine(current));
- function tell(message){status.textContent=message}
+ function tell(message){status.textContent=message;const login=$('loginStatus');if(login)login.textContent=message}
  function lockEditor(){
    const viewOnly=readonly();
    document.querySelectorAll('.paper input,.paper textarea,.paper select,.paper button').forEach(e=>e.disabled=viewOnly);
@@ -37,6 +37,7 @@
      }
      tell('Shared invoice library connected.');
    }else tell('Enter your employee ID and access code to view the team invoice library.');
+   window.SteelRockUI?.setAuthenticated(active,cloud.profile?.display_name);
    lockEditor();
  }
  function savedLocal(inv){
@@ -94,6 +95,7 @@
    function bubble({userId,name,count}){
      const button=document.createElement('button');
      button.type='button';button.className='employee-bubble';
+     button.dataset.employeeId=userId===null?'all':userId;
      const selected=selectedEmployee===userId;
      button.setAttribute('aria-pressed',String(selected));
      button.setAttribute('aria-label',
@@ -164,6 +166,7 @@
    if(!confirm('Open team invoice '+row.invoice_number+'? Your current draft will be replaced. Save it first if needed.'))return;
    current=cloud.normalize(row);if(!current.id)current.id=row.id;
    render();persist();lockEditor();
+   window.SteelRockUI?.workspace();
    toast(mine(current)?'Your shared invoice is ready to edit.':'Team invoice opened in view-only mode.');
    window.scrollTo({top:0,behavior:'smooth'});
  }
@@ -356,9 +359,11 @@
  (async()=>{
    if(!cloud.configured){
      $('teamLogin').hidden=true;
-     tell('Team service has not been configured. Local invoices continue working.');
+     window.SteelRockUI?.setAuthenticated(false);
+     tell('Employee sign-in is unavailable because the team service is not configured. Contact your administrator.');
      return;
    }
+   tell('Restoring your saved employee session…');
    await cloud.restore();
    setup();
    if(cloud.profile)await refresh();
