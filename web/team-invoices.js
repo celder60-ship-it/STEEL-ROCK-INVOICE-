@@ -139,7 +139,7 @@
    if(!Array.isArray(inv?.rows))return null;
    try{
      const amount=inv.rows.reduce((sum,row,index)=>sum+lineCents(inv,index),0);
-     return Number.isSafeInteger(amount)&&amount>=0?amount:null;
+     return Number.isSafeInteger(amount)?amount:null;
    }catch(error){return null}
  }
  function updateDashboard(){
