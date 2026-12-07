@@ -20,9 +20,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Generate phone home-screen icons from invoice watermark
+        run: |
+          python -m pip install --disable-pip-version-check Pillow
+          python scripts/build_web_icons.py
       - name: Verify mobile and desktop web app assets
         run: |
           test -s web/index.html
+          test -s web/logo-watermark.svg
+          test -s web/icon-192.png
+          test -s web/icon-512.png
+          test -s web/apple-touch-icon.png
           test -s web/invoice-export.js
           test -s web/native-ios.js
           test -s web/sw.js
