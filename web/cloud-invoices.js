@@ -30,10 +30,11 @@
       if(cloud.configured)message('Sign in to share saved invoices with the employer.');
     }
   }
-  function merge(row){
+  function merge(row,{force=false}={}){
     const inv=cloud.normalize(row);
     if(!inv.id||typeof inv.id!=='string')inv.id=row.id;
     const idx=db.invoices.findIndex(i=>i.cloudId===row.id);
+    if(idx>=0&&db.invoices[idx].cloudSyncPending&&!force)return db.invoices[idx];
     if(idx>=0)db.invoices[idx]=inv;
     else db.invoices.unshift(inv);
     return inv;
@@ -46,6 +47,7 @@
     }
     if(!current.number.trim()){toast('Enter an invoice number first.');return}
     if(cloud.profile){
+      current.cloudSyncPending=true;
       // Server allocates a globally unique invoice number on first upload.
       // Bypass the old local-only duplicate-number rule for signed-in users.
       const idx=db.invoices.findIndex(i=>i.id===current.id);
@@ -64,7 +66,7 @@
     message('Sending saved invoice to employer…');
     try{
       const row=await cloud.saveInvoice(current);
-      const inv=merge(row);
+      const inv=merge(row,{force:true});
       current=inv;
       persist();render();signed();
       message('Cloud synced · Invoice '+inv.number+' · '+inv.employeeName);
@@ -151,7 +153,7 @@
       try{
         inv.employeeName=cloud.profile.display_name;
         const row=await cloud.saveInvoice(inv);
-        merge(row);sent++;
+        merge(row,{force:true});sent++;
       }catch(error){message('Uploaded '+sent+' of '+unsynced.length+'. '+error.message);break}
     }
     if(current&&!current.cloudId){
