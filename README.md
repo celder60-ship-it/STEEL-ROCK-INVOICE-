@@ -1,47 +1,51 @@
-# Steel Rock Invoice — Standalone iPhone & Android
+# Steel Rock Invoice — Shared Team Invoice Library
 
-Steel Rock Energy Services Ltd. invoice editor, with separate local records on each phone or computer. **No employee logins, employer dashboard, Supabase integration or automatic synchronization.**
+Steel Rock Energy Services Ltd. invoice app for iPhone, Android and PC. Every active, signed-in employee can **see the team's shared invoices within the regular invoice app**. There is no separate employer dashboard. Each invoice is attributed to the employee who created it, and **only the original creator can edit/delete their shared invoice**. Others can open it read-only and export PDF/PNG.
 
-## Open the app
+## Install
 
-**iPhone/iPad:** https://celder60-ship-it.github.io/STEEL-ROCK-INVOICE-/
+**iPhone**: https://celder60-ship-it.github.io/STEEL-ROCK-INVOICE-/
 
-Open in **Safari**, select **Share → Add to Home Screen**, then **Add**. If you used an earlier version, reopen/refresh Safari and the installed Home Screen app to load the latest assets. This web app needs no Apple signing or App Store account.
+Open in Safari, tap **Share → Add to Home Screen**. Refresh/reopen an existing installation to get this update. No Apple signing needed for the Home Screen version.
 
-**Android APK:** GitHub **Actions → Build Android APK** produces a downloadable ZIP artifact. Extract the `Steel-Rock-Invoice-APK` and install the APK. Android uses the same offline web files embedded inside a standalone native WebView app.
+**Android**: Download the latest **Steel-Rock-Invoice-APK** from GitHub Actions → Build Android APK. The native APK permits HTTPS communication only with the configured Steel Rock Supabase Auth/REST endpoints; the normal editor works offline.
 
-**Native iOS source:** GitHub **Actions → Build Steel Rock iPhone IPA (unsigned)** generates an unsigned IPA and Xcode source. Installing the native IPA on an iPhone requires valid Apple signing. The Safari Home Screen version above is the simple installation option.
+**Unsigned native iPhone app**: GitHub Actions → Build Steel Rock iPhone IPA (unsigned). The IPA requires Apple signing before installation on a device.
 
-## Employee name on saved invoices
+## Shared Team Invoices
 
-Enter the **Employee name** in the left-side Employee panel before saving an invoice. Each saved invoice bubble displays **Employee: [name]** under its invoice number, customer and amount. A name is required for new saves; existing older invoices without a name appear **Unassigned** until opened, named and resaved.
+1. Have the company add each employee's email/password account to Supabase Authentication and create an active `invoice_profiles` record with their real name. New accounts cannot be created or assigned roles automatically from the employee web page.
+2. In the invoice app, go to **SHARED TEAM INVOICES**, sign in with your employee account, and tap **Refresh shared invoices**.
+3. The shared list shows the employee name, customer and invoice number. Search by employee, customer, or number.
+4. **Save invoice** stores the editable record locally and attempts a cloud save. Newly uploaded invoices receive server-assigned unique sequential numbers. The cloud library is shared with the whole authorized team.
+5. **Upload local invoices** is available to explicitly migrate older phone-only invoices. It asks for confirmation and uploads them under the currently signed-in employee name. Any previous local invoice numbers may be replaced with globally unique ones.
+6. When not connected, **Save invoice** keeps a local record. A failed upload shows **pending** and can be retried. The shared list itself requires an active account and a connection.
+7. Other employees' invoices are view-only; PDF, PNG and Print remain available. The creator can edit/delete their invoice. Concurrent edits are checked by record version so a stale copy will not silently overwrite a newer one.
 
-The employee name is retained on each invoice and included in exported JSON backups. New invoices use the name most recently entered on that device. Opening an older saved invoice restores the name recorded on that invoice.
+## Security and initial setup status
 
-## Features
+Supabase project: **Steel Rock Invoice**, region **Canada Central**, id `snubtbbtvrxkpqxzydva`. The application uses a **publishable public key**, never a service-role key. The database has **RLS enabled**, a profile allowlist, shared **SELECT for active employees**, and creator-only **UPDATE/DELETE** policies. No anonymous access to invoices. **No employer-specific page** exists.
 
-- Original fully editable Steel Rock Letter-size invoice layout, company logo and pumpjack watermark.
-- **5% GST**, with **no PST**, plus the 15% automatic fuel surcharge tied to the first billable line.
-- Editable customer/job/site/company details, invoice number, rows and descriptions.
-- Save, reopen, duplicate and delete invoices; remove or add individual line items.
-- PDF export for the single Letter-size invoice page, 300-DPI **PNG** image export and printing.
-- On iPhone Safari, **Save Image / Photos** opens the native share-sheet flow or an image preview for saving to Photos.
-- JSON **Export backup** and **Import backup** to copy records between devices.
+**Important: No employee Auth accounts or profiles had been created at the last verification**, so actual sharing will become operational only after the company's authorized employee email accounts are invited/created and matched to profiles. The application does not expose all invoices to anyone who merely has the public link. For new employees, create Auth user records in Supabase Auth → Users and assign matching profile rows in the SQL editor:
 
-## Offline privacy and backups
+```sql
+insert into public.invoice_profiles(user_id,display_name,role,active)
+values ('EMPLOYEE_AUTH_UUID', 'Employee Full Name', 'employee', true);
+```
 
-All invoices are saved to **this device's local storage only** (`field-invoice-v1`). No employer or cloud account is configured; there is no automatic delivery to another phone or office. A link by itself cannot let someone else see your saved invoices. Use PDF/PNG export to send a finished document or JSON Export backup to move editable records to another device.
+Replace the sample UUID/name with real values. Do not use an unverified account or post a shared staff password. Disable public self-signup if not needed, and use individual employee credentials. The database rules are in `supabase/team_shared_invoice_access.sql` and were applied to the live project.
 
-**Back up before uninstalling the app, clearing Safari data, changing phones or upgrading an Android APK.** Data in the iPhone Safari/Home Screen version and the unsigned native iOS app lives in separate storage containers.
+## Invoice functionality preserved
 
-Existing locally saved invoices are kept when this update removes team syncing. Invoice properties added by previous releases, such as original employee name and cloud metadata, may remain in existing local records but are **not used to contact any server**.
+- Original editable Steel Rock invoice layout, logo and pumpjack watermark.
+- Employee name on each saved invoice bubble, retained with the invoice and in JSON backups.
+- **5% GST, no PST**, and the automatic 15% fuel surcharge.
+- Individual invoice line removal, totals, duplicate, save, local backup, restore.
+- Letter-size PDF export, high-resolution PNG image export, print.
+- iPhone **Save Image / Photos** workflow via share sheet and long-press fallback.
 
-## GST note for previous invoices
+## Data safety
 
-Earlier app versions used a PST display. This standalone app continues the already-requested GST change: calculations and new PDF/PNG exports use **GST 5%**. Reopening older invoices may show GST in place of their previous tax label. Check past invoices carefully before resending them or using them for tax reporting.
+Do not clear phone storage or uninstall before exporting a JSON backup. Prior local invoices remain on each device until you choose to upload them. Importing a JSON backup replaces local records, so export existing data first. The cloud database isn't a replacement for a business backup policy; keep regular backups.
 
-## Development and verification
-
-The GitHub Actions invoice smoke test checks calculations, **employee name on saved invoice cards**, PDF/PNG exports and iPhone image sharing. The Android and native iPhone builds can be found under Actions in the repository. The existing Timesheet project is independent of this invoice-app change.
-
-**Unused backend:** A separate Supabase project was created during development, but the invoice app no longer references it. The project has not been deleted by this source-code change; at the last database check it contained no Auth users and no invoice records.
+Previously removed employer-dashboard files stay removed. This release adds only the secure shared library **inside** the main invoice app. The independent Timesheet app is unchanged.
