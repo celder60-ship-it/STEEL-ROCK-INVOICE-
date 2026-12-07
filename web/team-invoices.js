@@ -15,7 +15,7 @@
  function lockEditor(){
    const viewOnly=readonly();
    document.querySelectorAll('.paper input,.paper textarea,.paper select,.paper button').forEach(e=>e.disabled=viewOnly);
-   for(const id of ['save','delete','add','remove-last','add-fuel','copy-description','undo-description','settings']){
+   for(const id of ['save','delete','add','remove-last','add-fuel','add-hotel','copy-description','undo-description','settings']){
      const e=$(id);if(e)e.disabled=viewOnly;
    }
    $('employee-name').readOnly=Boolean(cloud.profile)||viewOnly;
