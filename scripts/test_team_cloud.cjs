@@ -95,7 +95,8 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   await gamma.click();
   assert.equal(await gamma.getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('#teamList button').count(),0);
-  await page.waitForFunction(()=>document.querySelector('#teamList')?.textContent.includes('No shared invoices saved by this employee yet.'),{timeout:12000});
+  assert.equal(errors.length,0,'Selecting employee should not trigger a page error: '+errors.join('; '));
+  await page.waitForFunction(()=>document.querySelector('#teamList')?.textContent.includes('No shared invoices saved by this employee yet.'),undefined,{timeout:12000});
   assert.match(await page.locator('#teamList').textContent(),/No shared invoices saved by this employee yet/);
   const beta=bubbles.filter({hasText:'Employee Beta'});
   await beta.click();
