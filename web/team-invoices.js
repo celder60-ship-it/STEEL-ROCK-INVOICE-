@@ -15,7 +15,7 @@
  function lockEditor(){
    const viewOnly=readonly();
    document.querySelectorAll('.paper input,.paper textarea,.paper select,.paper button').forEach(e=>e.disabled=viewOnly);
-   for(const id of ['save','delete','add','remove-last','add-fuel','copy-description','undo-description','settings']){
+   for(const id of ['save','delete','add','remove-last','add-fuel','add-hotel','copy-description','undo-description','settings']){
      const e=$(id);if(e)e.disabled=viewOnly;
    }
    $('employee-name').readOnly=Boolean(cloud.profile)||viewOnly;
@@ -125,8 +125,17 @@
      new Intl.DateTimeFormat('en-CA',{timeZone:'UTC',year:'numeric',month:'short',day:'numeric'}).format(new Date(stamp)):
      date;
  }
+ function updateMenuInvoiceCount(){
+   const el=$('menuInvoiceCount');
+   if(!el)return;
+   const userId=cloud.user?.id;
+   if(!userId){el.textContent='Sign in to see invoices';return}
+   const count=teamRows.filter(row=>row.created_by===userId).length;
+   el.textContent=count+' shared invoice'+(count===1?'':'s');
+ }
  function showTeam(){
    renderEmployeeBubbles();
+   updateMenuInvoiceCount();
    list.replaceChildren();
    const query=$('teamSearch').value.trim().toLowerCase();
    const scoped=selectedEmployee===null?teamRows:teamRows.filter(row=>row.created_by===selectedEmployee);
@@ -239,7 +248,7 @@
      tell(employees.status==='fulfilled'?
        'Employees and invoices updated · '+new Date().toLocaleTimeString():
        'Invoices updated. Linked employee names could not be loaded; showing saved invoice creators.');
-   }catch(error){tell('Could not refresh shared invoices: '+error.message);console.error(error)}
+   }catch(error){$('menuInvoiceCount').textContent='Invoice count unavailable';tell('Could not refresh shared invoices: '+error.message);console.error(error)}
  }
  const oldSave=$('save').onclick;
  $('save').onclick=async()=>{
