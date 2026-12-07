@@ -116,6 +116,9 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   assert.equal(await page.locator('#prefHotelRate').inputValue(),'225.5');
   assert.equal(await page.locator('#prefAppearance').inputValue(),'dark');
   assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('theme-dark')),true,'Dark mode must survive session restoration');
+  assert.equal(await page.evaluate(()=>window.lineCents({
+    rows:[{qty:'2',price:'50',description:'Work'},{qty:'1',price:'15',formula:'fuel15'}]
+  },1)),1500,'Older 15% invoices must not recalculate when the user changes fuel defaults');
   await page.locator('#menuFolders > summary').click();
   await page.locator('#teamList button').first().waitFor({state:'visible',timeout:12000});
   assert.equal(await page.locator('#teamList button').count(),2);
@@ -155,6 +158,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   await page.locator('#menuToggle').click();
   await page.locator('#new').click();
   assert.match(await page.locator('[data-i="1"][data-r=description]').inputValue(),/20%/);
+  assert.equal(await page.locator('[data-i="1"][data-r=price]').inputValue(),'0.00','New fuel rate starts at zero until the first line has a price');
   await page.locator('[data-f=customer]').fill('New Customer');
   await page.locator('[data-i="0"][data-r=qty]').fill('2');
   await page.locator('[data-i="0"][data-r=price]').fill('50');
