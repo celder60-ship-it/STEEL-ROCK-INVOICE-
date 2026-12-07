@@ -91,7 +91,7 @@
   async function saveInvoice(invoice){
     requireProfile();
     const data=JSON.parse(JSON.stringify(invoice));
-    delete data.cloudId;delete data.cloudVersion;delete data.cloudSyncedAt;
+    delete data.cloudId;delete data.cloudVersion;delete data.cloudSyncedAt;delete data.cloudSyncPending;
     const headers={'Prefer':'return=representation'};
     let rows;
     if(invoice.cloudId){
