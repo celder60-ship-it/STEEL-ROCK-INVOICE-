@@ -30,6 +30,8 @@ The linked employee directory uses an RLS-protected, column-limited read of **ac
 4. Tap **Copy employee login message** to copy the employee's name, their ID, their private access code, and the employee web app link. Send that message only to the intended employee.
 5. The employee opens the main app, enters the ID and code under **SHARED TEAM INVOICES**, and signs in. Their invoices can then be saved to the secure shared team library.
 
+After entering the private administrator code, the manager page displays an **all-employees shared-invoice summary**: count of uploaded team invoices, total billed before GST (CAD), and total billed including 5% GST (CAD). These are invoiced amounts, **not payments collected**. The total includes historical invoices from disabled employees, excludes offline/local-only drafts, and does not display a misleading amount if any invoice has invalid pricing. The summary is fetched on demand from the existing administrator-code-protected server function; employee login pages never receive the aggregate.
+
 The manager page also lists employee IDs, permits **Disable/Enable account**, and lets the administrator **Reset access code** for a lost or compromised code. Old code stops working for **new sign-ins** after a reset; a device already signed in may remain active until its session expires. Disabling the employee immediately prevents shared invoice access through the database rules. The administrator can also rotate the manager code using the security section of the generator page.
 
 ## Credentials and security
