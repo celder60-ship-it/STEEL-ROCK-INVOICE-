@@ -428,6 +428,82 @@ $('#undo-description').onclick=()=>{if(!current.descriptionBeforeCopy)return;cur
 if(!db.descriptionImport03535)db.descriptionImport03535=true;render();
 
 if(!db.fuel15Migration){current.rows.forEach((r,i)=>{if(i>0&&/fuel.*15\s*%/i.test(r.description))r.formula='fuel15'});db.fuel15Migration=true;render();persist()}
+
+// Saved job templates are scoped to the signed-in employee and this browser.
+// Never copy the customer's details, invoice number, date or cloud record ID.
+(function(){
+ const get=id=>document.getElementById(id);
+ const owner=()=>window.SteelRockCloud?.user?.id||null;
+ const storageKey=()=>owner()?'steel-rock-jobtemplates-v1:'+owner():null;
+ const safeText=(value,max=500)=>String(value??'').slice(0,max);
+ function cleanedRows(rows){
+   return (Array.isArray(rows)?rows:[]).slice(0,24).map(r=>{
+     const row={qty:safeText(r.qty,30),description:safeText(r.description,1000),price:safeText(r.price,30),unit:safeText(r.unit,50)};
+     if(r.formula==='fuel15')row.formula='fuel15';
+     else if(r.formula==='fuelPct'){row.formula='fuelPct';row.fuelPercent=bounded(r.fuelPercent,0,100,15)}
+     return row;
+   });
+ }
+ function read(){
+   const key=storageKey();if(!key)return [];
+   try{
+     const list=JSON.parse(localStorage.getItem(key)||'[]');
+     if(!Array.isArray(list))return [];
+     return list.filter(t=>t&&typeof t.id==='string'&&typeof t.name==='string'&&t.name.length<=60&&Array.isArray(t.rows)&&t.rows.length<=24).slice(0,30);
+   }catch(error){console.warn('Could not read job templates',error);return []}
+ }
+ function write(list){
+   const key=storageKey();if(!key){toast('Sign in to save job templates.');return false}
+   try{localStorage.setItem(key,JSON.stringify(list));return true}
+   catch(error){toast('Could not save templates. Check browser storage.');return false}
+ }
+ function refresh(){
+   const select=get('templateChoice'),previous=select.value,templates=read();select.replaceChildren();
+   const empty=document.createElement('option');empty.value='';empty.textContent='Select a saved job template';select.append(empty);
+   for(const t of templates){
+     const option=document.createElement('option');option.value=t.id;option.textContent=t.name;select.append(option);
+   }
+   if(templates.some(t=>t.id===previous))select.value=previous;
+   get('templateCount').textContent=templates.length+' saved template'+(templates.length===1?'':'s')+' for this employee on this device.';
+   get('templateApply').disabled=!owner()||!templates.length;
+   get('templateDelete').disabled=!owner()||!templates.length;
+   get('templateSave').disabled=!owner();
+ }
+ get('templateSave').onclick=()=>{
+   if(!owner()){toast('Sign in to save a job template.');return}
+   if(current.cloudOwnerId&&current.cloudOwnerId!==owner()){toast('Only your own invoices can be saved as job templates.');return}
+   if(!Array.isArray(current.rows)||!current.rows.some(row=>row.description?.trim())){toast('Add a job description before saving a template.');return}
+   const raw=prompt('Name this reusable job template (e.g. Boiler service):','Field service');
+   if(raw===null)return;
+   const name=raw.trim().slice(0,60);if(!name){toast('Enter a template name.');return}
+   const list=read(),existing=list.find(t=>t.name.toLocaleLowerCase()===name.toLocaleLowerCase());
+   if(existing&&!confirm('Replace your existing template named '+existing.name+'?'))return;
+   if(!existing&&list.length>=30){toast('Maximum 30 saved templates per employee.');return}
+   const payload={id:existing?.id||uid(),name,rows:cleanedRows(current.rows),
+     notes:safeText(current.notes,2000),terms:safeText(current.terms,100),via:safeText(current.via,100),fob:safeText(current.fob,100),savedAt:new Date().toISOString()};
+   const out=existing?list.map(t=>t.id===existing.id?payload:t):[...list,payload];
+   if(!write(out))return;refresh();get('templateChoice').value=payload.id;toast('Job template saved');
+ };
+ get('templateApply').onclick=()=>{
+   const selected=read().find(t=>t.id===get('templateChoice').value);
+   if(!selected){toast('Select a saved job template first.');return}
+   if(!confirm('Start a new invoice using '+selected.name+'? Save your current invoice before replacing the draft.'))return;
+   current=fresh();
+   current.rows=cleanedRows(selected.rows);
+   if(!current.rows.length)current.rows=[blankRow()];
+   current.notes=safeText(selected.notes,2000);current.terms=safeText(selected.terms,100);
+   current.via=safeText(selected.via,100);current.fob=safeText(selected.fob,100);
+   render();persist();window.SteelRockUI?.workspace();toast('New invoice created from '+selected.name);
+ };
+ get('templateDelete').onclick=()=>{
+   const selected=read().find(t=>t.id===get('templateChoice').value);
+   if(!selected)return;
+   if(!confirm('Delete your job template '+selected.name+'? This does not delete invoices.'))return;
+   if(!write(read().filter(t=>t.id!==selected.id)))return;refresh();toast('Template deleted');
+ };
+ window.SteelRockTemplates={refresh};
+ refresh();
+})();
 </script><script>
 if (window.InvoiceAndroid) {
   window.print=()=>InvoiceAndroid.printInvoice();
