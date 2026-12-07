@@ -29,7 +29,7 @@ async function main(){
   await page.locator('#remove-last').click();
   assert.equal(await page.locator('#rows tr').count(),17);
   assert.match(await page.locator('#subtotal').innerText(),/1,150\.00/);
-  assert.match(await page.locator('#psttotal').innerText(),/57\.50/);
+  assert.match(await page.locator('#gsttotal').innerText(),/57\.50/);
   assert.match(await page.locator('#total').innerText(),/1,207\.50/);
   for(const [id,ext] of [['save-pdf','pdf'],['save-image','png']]){
    const pending=page.waitForEvent('download',{timeout:30000});
