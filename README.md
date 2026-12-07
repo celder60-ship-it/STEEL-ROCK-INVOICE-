@@ -9,6 +9,19 @@ Steel Rock Energy Services Ltd. standalone invoice app for iPhone, Android and P
 
 Open the employee app in Safari on iPhone and use **Share → Add to Home Screen**. Android APK and unsigned native iPhone IPA are built with GitHub Actions. Native iPhone IPA installation needs valid Apple signing.
 
+## Employee invoice bubbles
+
+After signing in to the main app, the **SHARED TEAM INVOICES → EMPLOYEES** section shows large, tappable circular employee bubbles. The first bubble is **All employees**. Each linked employee has their own bubble with initials, full name, and a count of invoices they uploaded to the shared library.
+
+- Tap an employee bubble to see **only that employee's saved shared invoices**.
+- Tap an invoice in their filtered list to open the original document. Other employees' invoices stay **view-only**; printing and PDF/PNG exports remain available. Only the creator can edit/delete their shared invoice.
+- Newly linked employees appear with **0 invoices** before their first saved upload. If an employee is later disabled, their historical invoices can still appear under that creator for audit/reference.
+- Tap **All employees** to return to everyone's invoices; search remains available. Refresh updates both the linked employee bubbles and shared invoices.
+- **Local-only invoices on a different phone do not appear in the shared bubbles.** Each employee must sign in and successfully save/upload their invoices to the shared team library. Use **Upload local invoices** for older phone-only records.
+- On sign-out the team invoice list and linked employee bubbles disappear, preventing logged-out browsing.
+
+The linked employee directory uses an RLS-protected, column-limited read of **active display names and user UUIDs only**. Employee ID login names, access codes, administrator secrets and phone/email information are not exposed through the employee bubbles.
+
 ## How to generate an employee login
 
 1. Open the **protected code generator** link above. Unlock it with the private **administrator code** supplied separately to the project's administrator. **Never include this manager code in messages sent to employees.**
