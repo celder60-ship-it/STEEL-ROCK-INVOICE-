@@ -2,7 +2,7 @@ name: Test invoice PDF and PNG exports
 on:
   push:
     branches: [main]
-    paths: ['web/**', '.github/workflows/test-invoice-export.yml']
+    paths: ['web/**', 'scripts/test_*.cjs', '.github/workflows/test-invoice-export.yml']
   workflow_dispatch:
 permissions:
   contents: read
