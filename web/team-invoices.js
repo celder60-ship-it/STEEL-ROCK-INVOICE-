@@ -131,15 +131,15 @@
    const query=$('teamSearch').value.trim().toLowerCase();
    const scoped=selectedEmployee===null?teamRows:teamRows.filter(row=>row.created_by===selectedEmployee);
    const visible=scoped.filter(row=>[row.employee_name,row.invoice_number,row.data?.customer,row.data?.date,row.data?.location]
-     .some(v=>String(v||'').toLowerCase().includes(query))).sort(cloud.compareInvoiceDates);
+     .some(v=>String(v||'').toLowerCase().includes(query))).sort((a,b)=>cloud.compareInvoiceDates(b,a));
    $('teamCount').textContent=scoped.length+' invoice'+(scoped.length===1?'':'s')+
      (selectedEmployee===null?' from all employees':' for selected employee')+
      ' · '+visible.length+' shown';
    $('teamDateOrder').textContent=visible.length?
-     'Oldest to newest by invoice date: '+
+     'Newest to oldest by invoice date: '+
        workDateLabel(visible[0]?.data?.date)+' (#'+visible[0].invoice_number+') → '+
        workDateLabel(visible[visible.length-1]?.data?.date)+' (#'+visible[visible.length-1].invoice_number+')':
-     'Sorted by invoice date · oldest first';
+     'Sorted by invoice date · newest first';
 
    if(!visible.length){
      const p=document.createElement('p');p.className='hint';
@@ -347,7 +347,7 @@
    await cloud.signOut();
    teamRows=[];linkedEmployees=[];selectedEmployee=null;
    list.replaceChildren();$('teamEmployeeBubbles').replaceChildren();
-   $('teamDateOrder').textContent='Sorted by invoice date · oldest first';
+   $('teamDateOrder').textContent='Sorted by invoice date · newest first';
    $('teamEmployeesSummary').textContent='Select an employee to see their invoices.';
    // Do not leave team-only copies available without an authenticated session.
    db.invoices=db.invoices.filter(i=>!i.cloudId||i.cloudSyncPending);
