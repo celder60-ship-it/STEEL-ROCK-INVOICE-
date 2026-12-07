@@ -24,8 +24,10 @@
  }
  window.steelRockTeamReadOnly=lockEditor;
  function setup(){
-   const active=Boolean(cloud.profile);
-   $('teamLogin').hidden=active;
+   const invite=cloud.needsInvitePassword;
+   const active=Boolean(cloud.profile)&&!invite;
+   $('teamLogin').hidden=active||invite;
+   $('teamInviteSetup').hidden=!invite;
    $('teamAccount').hidden=!active;
    if(active){
      $('teamIdentity').textContent='Signed in: '+cloud.profile.display_name;
@@ -36,6 +38,8 @@
        persist();
      }
      tell('Shared invoice library connected.');
+   }else if(invite){
+     tell('Email invitation verified. Choose your new password to activate team access.');
    }else tell('Sign in with your Steel Rock employee account to see everyone’s saved invoices.');
    lockEditor();
  }
@@ -145,6 +149,22 @@
    if(cloud.profile)current.employeeName=cloud.profile.display_name;
    render();persist();
  };
+ $('teamInviteSetup').onsubmit=async e=>{
+   e.preventDefault();
+   if(busy)return;
+   const password=$('teamInvitePassword').value;
+   if(password!==$('teamInviteConfirm').value){tell('Passwords do not match. Try again.');return}
+   busy=true;const btn=$('teamInviteSetup').querySelector('button');btn.disabled=true;
+   tell('Activating your employee account…');
+   try{
+     await cloud.finishInvitation(password);
+     $('teamInvitePassword').value='';
+     $('teamInviteConfirm').value='';
+     setup();await refresh();
+     toast('Your employee account is activated.');
+   }catch(error){tell('Account setup failed: '+error.message)}
+   finally{busy=false;btn.disabled=false}
+ };
  $('teamLogin').onsubmit=async e=>{
    e.preventDefault();
    if(busy)return;busy=true;
@@ -194,6 +214,11 @@
    if(!cloud.configured){
      $('teamLogin').hidden=true;
      tell('Team service has not been configured. Local invoices continue working.');
+     return;
+   }
+   const fromInvite=await cloud.acceptInvitationFromUrl();
+   if(fromInvite||cloud.needsInvitePassword){
+     setup();
      return;
    }
    await cloud.restore();
