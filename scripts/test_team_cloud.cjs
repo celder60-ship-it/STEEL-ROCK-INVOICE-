@@ -96,6 +96,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   await page.locator('#teamSearch').fill('');
   assert.equal(await page.locator('#teamList button').count(),3);
   await page.locator('#teamSignOut').click();
+  await page.locator('#teamLogin').waitFor({state:'visible',timeout:12000});
   assert.equal(await page.locator('#teamLogin').isVisible(),true);
   assert.equal(await page.locator('#teamList button').count(),0);
   assert.equal(errors.length,0,errors.join('\n'));
