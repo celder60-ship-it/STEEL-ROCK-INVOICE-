@@ -6,7 +6,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   let p=path.join(root,new URL(req.url,'http://localhost').pathname);
   if(fs.existsSync(p)&&fs.statSync(p).isDirectory())p=path.join(p,'index.html');
   if(!p.startsWith(root+'/')||!fs.existsSync(p)){res.writeHead(404);res.end();return}
-  res.setHeader('Content-Type',p.endsWith('.js')?'application/javascript':'text/html');
+  res.setHeader('Content-Type',p.endsWith('.js')?'application/javascript':p.endsWith('.svg')?'image/svg+xml':p.endsWith('.webmanifest')?'application/manifest+json':'text/html');
   res.end(fs.readFileSync(p));
  });
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
@@ -92,6 +92,8 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   assert.match(await page.locator('#welcomeTitle').innerText(),/Employee Alpha/);
   assert.equal(await page.locator('#loginScreen').isVisible(),false);
   assert.equal(await page.locator('.paper').isVisible(),false,'Invoice editor must not appear on opening dashboard');
+  assert.equal(await page.locator('header .brand img').getAttribute('src'),'logo-watermark.svg');
+  await page.waitForFunction(()=>document.querySelector('header .brand img')?.naturalWidth>0,undefined,{timeout:12000});
   // A saved employee session must survive a browser reload without re-entering an ID.
   await page.reload();
   await page.locator('#welcomeTitle').waitFor({state:'visible',timeout:12000});
@@ -100,11 +102,11 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   await page.locator('#menuToggle').click();
   await page.locator('#teamList button').first().waitFor({state:'visible',timeout:12000});
   assert.equal(await page.locator('#teamList button').count(),2);
-  assert.match(await page.locator('#teamList button').first().innerText(),/03959/);
-  assert.match(await page.locator('#teamList button').last().innerText(),/03972/);
-  assert.match(await page.locator('#teamList button').first().innerText(),/Nov 16, 2026/);
-  assert.match(await page.locator('#teamList button').last().innerText(),/Dec 5, 2026/);
-  assert.match(await page.locator('#teamDateOrder').innerText(),/Oldest to newest by invoice date/);
+  assert.match(await page.locator('#teamList button').first().innerText(),/03972/);
+  assert.match(await page.locator('#teamList button').last().innerText(),/03959/);
+  assert.match(await page.locator('#teamList button').first().innerText(),/Dec 5, 2026/);
+  assert.match(await page.locator('#teamList button').last().innerText(),/Nov 16, 2026/);
+  assert.match(await page.locator('#teamDateOrder').innerText(),/Newest to oldest by invoice date/);
   assert.match(await page.locator('#teamList').innerText(),/Employee Alpha/);
   assert.match(await page.locator('#teamList').innerText(),/Employee Beta/);
   const bubbles=page.locator('#teamEmployeeBubbles button');
@@ -162,9 +164,9 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   await page.waitForFunction(()=>document.querySelector('#saved')?.textContent.includes('03973'),undefined,{timeout:12000});
   assert.match(await page.locator('#saved').textContent(),/03973/);
   assert.equal(await page.locator('#saved button').count(),1,'Cloud refresh must not create duplicate saved invoices');
-  assert.match(await page.locator('#teamList button').first().innerText(),/03959/);
-  assert.match(await page.locator('#teamList button').last().innerText(),/03973/);
-  assert.match(await page.locator('#teamDateOrder').innerText(),/Nov 16, 2026.*Dec 6, 2026/);
+  assert.match(await page.locator('#teamList button').first().innerText(),/03973/);
+  assert.match(await page.locator('#teamList button').last().innerText(),/03959/);
+  assert.match(await page.locator('#teamDateOrder').innerText(),/Dec 6, 2026.*Nov 16, 2026/);
   await page.locator('#saved button').filter({hasText:'03973'}).click();
   await page.waitForFunction(()=>document.querySelector('[data-f=number]')?.value==='03973');
   assert.equal(await page.locator('[data-f=customer]').inputValue(),'New Customer');
