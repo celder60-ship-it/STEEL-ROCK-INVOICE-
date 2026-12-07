@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
                 if ("https".equals(uri.getScheme()) &&
                     "snubtbbtvrxkpqxzydva.supabase.co".equals(host) &&
                     remotePath != null &&
-                    (remotePath.startsWith("/auth/v1/") || remotePath.startsWith("/rest/v1/"))) {
+                    (remotePath.startsWith("/auth/v1/") || remotePath.startsWith("/rest/v1/") || remotePath.equals("/functions/v1/steel-rock-staff"))) {
                     return null;
                 }
                 if (!"https".equals(uri.getScheme()) || !"invoice.local".equals(host)) {
@@ -56,6 +56,7 @@ public class MainActivity extends Activity {
                 }
                 String path = uri.getPath();
                 if (path == null || path.equals("/")) path = "/index.html";
+                if (path.endsWith("/")) path += "index.html";
                 if (path.startsWith("/")) path = path.substring(1);
                 // Strict allowlist protects the Android bundled assets from path traversal.
                 if (path.isEmpty() || path.contains("..") || !path.matches("[A-Za-z0-9_./-]+")) {
