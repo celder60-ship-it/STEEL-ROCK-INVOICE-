@@ -24,10 +24,16 @@ async function main(){
   assert.equal(await page.locator('#cloudPanel,#cloudLogin,#employerLink').count(),0);
   assert.equal(await page.evaluate(()=>typeof window.SteelRockCloud),'object');
   assert.equal(await page.locator('#teamLogin').isVisible(),true);
+  // This test isolates local invoice calculations/exports; employee server
+  // authorization is tested independently in test_team_cloud.cjs.
+  await page.evaluate(()=>{window.SteelRockUI.setAuthenticated(true,'Test Employee');window.SteelRockUI.workspace()});
+  assert.equal(await page.locator('#loginScreen').isVisible(),false);
   await page.locator('#save').click();
   assert.match(await page.locator('#toast').innerText(),/Enter the employee name/);
   assert.equal(await page.locator('#saved button').count(),0);
+  await page.locator('#menuToggle').click();
   await page.locator('#employee-name').fill('Test Employee');
+  await page.locator('#menuClose').click();
   await page.locator('[data-f=number]').fill('90001');
   await page.locator('[data-f=date]').fill('2026-11-18');
   await page.locator('[data-f=customer]').fill('Export Test Customer');
@@ -44,6 +50,8 @@ async function main(){
   assert.match(await page.locator('#saved').innerText(),/Employee: Test Employee/);
   assert.doesNotMatch(await page.locator('#saved').innerText(),/Cloud synced|Sync pending|Local only/);
   await page.reload();
+  await page.waitForFunction(()=>!document.body.classList.contains('auth-pending'));
+  await page.evaluate(()=>{window.SteelRockUI.setAuthenticated(true,'Test Employee');window.SteelRockUI.workspace()});
   assert.equal(await page.locator('#employee-name').inputValue(),'Test Employee');
   assert.match(await page.locator('#saved').innerText(),/Employee: Test Employee/);
   for(const [id,ext] of [['save-pdf','pdf'],['save-image','png']]){
@@ -71,6 +79,8 @@ async function main(){
   const iphone=await ios.newPage();
   const iosErrors=[];iphone.on('pageerror',e=>iosErrors.push(e.message));
   await iphone.goto('http://127.0.0.1:'+server.address().port+'/');
+  await iphone.waitForFunction(()=>!document.body.classList.contains('auth-pending'));
+  await iphone.evaluate(()=>{window.SteelRockUI.setAuthenticated(true,'Test Employee');window.SteelRockUI.workspace()});
   await iphone.locator('#save-image').click();
   await iphone.locator('#steelRockImageSave').waitFor({state:'visible',timeout:45000});
   assert.equal(await iphone.locator('#steelRockImageSave img').getAttribute('src').then(s=>s?.startsWith('blob:')),true);
