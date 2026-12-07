@@ -22,6 +22,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
     if(data.adminCode!==secret)return route.fulfill({status:401,headers,contentType:'application/json',body:JSON.stringify({error:'Invalid administrator code.'})});
     let result={};
     if(data.action==='list')result={employees:staff};
+    if(data.action==='summary')result={invoiceCount:2,incompleteCount:0,subtotalCents:30000,totalCents:31500};
     if(data.action==='create'){
       const employee={employee_id:'SR-ABCDEFG2',display_name:data.name,enabled:true,created_at:new Date().toISOString()};
       staff.push(employee);
@@ -49,6 +50,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
   await page.locator('#managerCode').fill(secret);
   await page.locator('#unlockForm button').click();
   await page.locator('#adminArea').waitFor({state:'visible',timeout:12000});
+  await page.waitForFunction(()=>document.querySelector('#invoiceAllBilled')?.textContent.includes('$315.00'));
+  assert.equal(await page.locator('#invoiceAllCount').innerText(),'2');
+  assert.match(await page.locator('#invoiceAllSubtotal').innerText(),/300\.00/);
+  assert.match(await page.locator('#invoiceAllBilled').innerText(),/315\.00/);
   await page.locator('#employeeName').fill('Cody Elder');
   await page.locator('#createForm button').click();
   await page.locator('#employeeResult').waitFor({state:'visible',timeout:12000});
