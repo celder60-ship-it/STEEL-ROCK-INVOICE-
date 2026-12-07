@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#171c23">
+<title>Steel Rock — Employee Login Code Generator</title>
+<meta name="description" content="Secure Steel Rock employee ID and login code generator.">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box}
+:root{font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#19212b;background:#f4f5f7;font-synthesis:none}
+body{margin:0}
+header{background:#171c23;color:#fff;padding:22px 16px}
+.header{max-width:1000px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{font-size:20px;font-weight:850;letter-spacing:.025em}.brand small{display:block;font-size:11px;letter-spacing:.14em;color:#c8cdd4;margin-top:5px;font-weight:500}
+header a{color:#fff;font-size:13px;font-weight:700}
+main{max-width:1000px;margin:auto;padding:23px 14px 70px}
+h1{font:normal 36px Georgia,serif;margin:0 0 8px}h2{font-size:19px;margin:0 0 12px}p{line-height:1.5}
+.intro{color:#53606d;font-size:14px;margin:6px 0 21px}
+.card{background:#fff;border:1px solid #dce1e7;border-radius:12px;padding:22px;margin-bottom:16px;box-shadow:0 2px 9px #0d121713}
+label{display:block;font-weight:700;font-size:13px;margin:12px 0 4px}
+input{width:100%;font-size:16px;padding:12px;border:1px solid #bfc7d0;border-radius:8px;min-height:45px;background:#fff;color:#19212b}
+button,.action{display:inline-flex;align-items:center;justify-content:center;min-height:43px;cursor:pointer;padding:10px 16px;font-size:14px;font-weight:750;border-radius:8px;border:1px solid #c6cbd1;color:#19212b;background:#fff;text-decoration:none}
+.primary{background:#19212b!important;color:#fff!important;border-color:#19212b!important}
+button:disabled{opacity:.55;cursor:not-allowed}
+.stack{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+.note{font-size:13px;color:#5e6b77;line-height:1.5}
+#status{font-size:13px;margin-top:10px}
+.error{color:#b12424!important}.good{color:#276741!important}
+#employeeResult{border:1px solid #afc3b9;background:#f4f9f6}
+.credential{margin:14px 0}
+.credential small{display:block;color:#607079;font-size:12px;margin-bottom:4px}
+.credential strong{display:block;font-size:20px;word-break:break-word;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.025em}
+.employee-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.employee{background:#f8f9fa;border:1px solid #e0e5e9;border-radius:9px;padding:13px}
+.employee h3{font-size:16px;margin:0 0 7px}
+.employee small{font-family:monospace;color:#50606b;font-size:12px}
+.employee p{font-size:12px;color:#596573;margin:8px 0}
+.employee button{padding:8px 11px;min-height:36px;font-size:12px}
+.employee .buttons{display:flex;gap:7px;flex-wrap:wrap}
+#unlockForm{max-width:560px}
+[hidden]{display:none!important}
+@media(max-width:570px){main{padding:16px 10px 45px}.card{padding:15px}h1{font-size:28px}.stack button{width:100%}}
+</style></head>
+<body>
+<header><div class="header"><div class="brand">STEEL ROCK <small>ENERGY SERVICES LTD. · STAFF MANAGEMENT</small></div><a href="../">Invoice app</a></div></header>
+<main>
+<h1>Employee login codes.</h1>
+<p class="intro">Generate individual Employee IDs and secure access codes, then copy a ready-to-send message containing the Steel Rock invoice app link. Employees do not need an email address or phone number.</p>
+<section class="card" id="adminEntry"><h2>Administrator sign in</h2>
+<p class="note">Enter the private administrator code. Do not share this code with employees. Only generated employee credentials should be sent to staff.</p>
+<form id="unlockForm"><label for="managerCode">Administrator code</label><input id="managerCode" type="password" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+<div class="stack"><button class="primary" type="submit">Unlock employee generator</button></div></form>
+</section>
+<p id="status" role="status"></p>
+<section id="adminArea" hidden>
+<div class="card">
+  <h2>Create employee login</h2>
+  <form id="createForm"><label for="employeeName">Employee full name</label>
+  <input id="employeeName" type="text" maxlength="100" autocomplete="name" placeholder="Employee full name" required>
+  <div class="stack"><button class="primary" type="submit">Generate Employee ID &amp; Code</button></div></form>
+  <p class="note">Each employee gets a different ID and randomly generated access code. The code is only shown when it is created or reset.</p>
+</div>
+<section class="card" id="employeeResult" hidden aria-live="polite">
+<h2 id="resultTitle">New employee login</h2>
+<div class="credential"><small>Employee ID</small><strong id="resultId"></strong></div>
+<div class="credential"><small>Private access code</small><strong id="resultCode"></strong></div>
+<p class="note">Copy the details now. The access code is not displayed in the employee directory after leaving this screen.</p>
+<div class="stack"><button id="copyLogin" class="primary" type="button">Copy employee login message</button><a class="action" href="../" target="_blank" rel="noopener">Open invoice app</a><button id="hideLogin" type="button">Hide code</button></div>
+</section>
+<div class="card">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><h2>Employee accounts</h2><button id="refresh" type="button">Refresh</button></div>
+  <p class="note">Disable an employee to block shared invoice access. Reset a code if an employee loses it; old devices may remain signed in until their session expires.</p>
+  <div id="employeeList" class="employee-grid"></div>
+  <p id="employeeEmpty" class="note"></p>
+</div>
+<div class="card"><h2>Administrator security</h2>
+<p class="note">Change the administrator code if it has been shared. The old code stops working immediately. Save the new code privately.</p>
+<button id="rotate" type="button">Generate new administrator code</button>
+</div>
+</section>
+</main>
+<script src="../cloud-config.js"></script>
+<script src="./admin.js"></script>
+</body></html>
