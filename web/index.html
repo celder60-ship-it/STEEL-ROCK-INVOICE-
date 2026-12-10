@@ -503,6 +503,9 @@ function buildPreviousTicketDraft(source,sharedRows,employeeName){
  draft.number=String(highest+1).padStart(5,'0');
  draft.manualTicketNumber=true;
  draft.employeeName=employeeName;
+ // Reuse job and customer details, not the previous ticket identity, date or quantities.
+ draft.business={...draft.business,...(source.business||{})};
+ for(const field of ['customer','address','contact','location','terms'])draft[field]=String(source[field]??'');
  draft.rows=Array.from({length:Math.max(18,source.rows.length)},(_,i)=>{
    const old=source.rows[i],row=blankRow();
    if(!old)return row;
@@ -530,7 +533,7 @@ async function newFromPreviousTicket(){
    current=buildPreviousTicketDraft(source,shared,cloud.profile.display_name);
    window.SteelRockUI?.workspace();
    render();persist();
-   toast('New ticket '+current.number+' created from '+source.number+'. Review and save when ready.');
+   toast('New ticket '+current.number+' created from '+source.number+'. Descriptions, rates and site details copied. Review and save.');
  }catch(error){toast('Could not create invoice: '+error.message)}
  finally{creatingPrevious=false;buttons.forEach(b=>b.disabled=false)}
 }
