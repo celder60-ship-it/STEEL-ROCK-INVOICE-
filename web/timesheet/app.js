@@ -27,8 +27,24 @@ function showSign(){const s=db.signoffs[signKey()]||{};$('supervisor').value=s.s
 function weekRender(){const start=$('week').value;const rows=selected(),s=sums(rows);$('range').textContent=start+' to '+offset(start,13)+' • 14-day period • '+rows.length+' entries';$('workTotal').textContent=fmt(s.work);$('travelTotal').textContent=fmt(s.travel);$('kmTotal').textContent=Number(s.km.toFixed(1)).toString();$('grandTotal').textContent=fmt(s.total);$('week1Total').textContent=fmt(sums(rows.filter(r=>r.date<=offset(start,6))).total)+' h';$('week2Total').textContent=fmt(sums(rows.filter(r=>r.date>=offset(start,7))).total)+' h';const el=$('entries');el.replaceChildren();if(!rows.length){const p=document.createElement('p');p.className='hint';p.textContent='No entries for this employee and pay period.';el.append(p)}
 for(const r of rows){const row=document.createElement('div');row.className='entry';const a=document.createElement('div'),h=document.createElement('h3'),p=document.createElement('p'),detail=document.createElement('p');h.textContent=r.date+' • '+(r.site||'No site entered');p.textContent=r.start+' – '+r.end+(mins(r.end)<mins(r.start)?' (+1 day)':'')+' • Travel '+fmt(r.travel)+' h';detail.textContent=[r.job?'Job: '+r.job:'',r.unit?'Unit: '+r.unit:'',Number(r.km)?r.km+' km':'',r.notes].filter(Boolean).join('\n');const controls=document.createElement('div');controls.className='buttons';for(const [label,fn] of [['Edit',()=>edit(r)],['Delete',()=>remove(r)]]){const b=document.createElement('button');b.textContent=label;b.type='button';if(label==='Delete')b.className='danger';b.onclick=fn;controls.append(b)}a.append(h,p,detail,controls);const hrs=document.createElement('div');hrs.className='hours';hrs.textContent=fmt(total(r))+' h';row.append(a,hrs);el.append(row)}}
 function updateEntry(){const r=fields(),w=work(r),t=total(r);$('entryWork').textContent=Number.isFinite(w)&&w>=0?fmt(w):'—';$('entryTotal').textContent=Number.isFinite(t)&&t>=0?fmt(t):'—'}
-function reset(){editing=null;for(const id of ids)$(id).value=['travel','km'].includes(id)?'0':id==='date'?today():'';if($('date').value<$('week').value||$('date').value>offset($('week').value,13))$('date').value=$('week').value;$('editorTitle').textContent='New daily entry';$('saveEntry').textContent='Save entry';$('cancelEdit').hidden=true;$('formError').textContent='';updateEntry();draft()}
-function edit(r){editing=r.id;for(const id of ids)$(id).value=r[id]??'';$('editorTitle').textContent='Edit daily entry';$('saveEntry').textContent='Update entry';$('cancelEdit').hidden=false;updateEntry();draft();$('editor').scrollIntoView({behavior:'smooth'})}
+let ticketRequest=0;
+async function fillLatestTicket(){
+ const request=++ticketRequest,job=$('job'),employee=$('employee');
+ if(editing||job.value.trim())return;
+ const cloud=window.SteelRockCloud;
+ if(!cloud?.configured)return;
+ const initialEmployee=employee.value;
+ try{
+   const profile=cloud.profile||await cloud.restore();
+   if(!profile?.active||!cloud.user?.id)return;
+   if(initialEmployee.trim()&&nameKey(initialEmployee)!==nameKey(profile.display_name))return;
+   const number=await cloud.latestOwnTicketNumber();
+   if(request!==ticketRequest||editing||job.value.trim()||employee.value!==initialEmployee)return;
+   if(number&&number.length<=80){job.value=number;draft();}
+ }catch(error){console.warn('Latest ticket unavailable; enter the job number manually.',error)}
+}
+function reset(){ticketRequest++;editing=null;for(const id of ids)$(id).value=['travel','km'].includes(id)?'0':id==='date'?today():'';if($('date').value<$('week').value||$('date').value>offset($('week').value,13))$('date').value=$('week').value;$('editorTitle').textContent='New daily entry';$('saveEntry').textContent='Save entry';$('cancelEdit').hidden=true;$('formError').textContent='';updateEntry();draft();fillLatestTicket()}
+function edit(r){ticketRequest++;editing=r.id;for(const id of ids)$(id).value=r[id]??'';$('editorTitle').textContent='Edit daily entry';$('saveEntry').textContent='Update entry';$('cancelEdit').hidden=false;updateEntry();draft();$('editor').scrollIntoView({behavior:'smooth'})}
 function remove(r){if(!confirm('Delete the entry for '+r.date+'?'))return;db.entries=db.entries.filter(x=>x.id!==r.id);if(editing===r.id)reset();persist();weekRender();toast('Entry deleted')}
 function validDate(v){return /^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(dateObj(v))&&day(dateObj(v))===v}
 function valid(r){return r&&typeof r.id==='string'&&typeof r.employee==='string'&&r.employee.trim()&&validDate(r.date)&&Number.isFinite(duration(r))&&duration(r)>0&&work(r)>=0&&Number.isFinite(Number(r.travel))&&Number(r.travel)>=0&&total(r)<=24&&Number.isFinite(Number(r.km))&&Number(r.km)>=0&&['job','site','unit','notes'].every(k=>typeof r[k]==='string')}
@@ -38,7 +54,7 @@ function selectDatePeriod(v){selectWeek(periodFor(v,$('week').value))}
 $('employee').value=db.employee||'';$('week').value=validDate(db.week)?monday(db.week):monday(today());
 $('employee').addEventListener('input',()=>{db.employee=$('employee').value;persist();showSign();weekRender()});
 $('week').onchange=()=>selectWeek($('week').value);$('prev').onclick=()=>selectWeek(offset($('week').value,-14));$('next').onclick=()=>selectWeek(offset($('week').value,14));$('today').onclick=()=>selectDatePeriod(today());
-for(const id of ids)$(id).addEventListener('input',()=>{updateEntry();draft()});
+for(const id of ids)$(id).addEventListener('input',()=>{if(id==='job')ticketRequest++;updateEntry();draft()});
 $('entryForm').onsubmit=e=>{e.preventDefault();const prior=db.entries.find(x=>x.id===editing);const r={...prior,...fields(),id:editing||uid(),employee:$('employee').value.trim()};r.km=r.km||'0';if(!valid(r)){$('formError').textContent='Enter an employee name and valid shift. Shift plus outside travel cannot exceed 24 hours.';return}
 const interval=x=>{const d=dateObj(x.date);d.setHours(0,0,0,0);const a=d.getTime()+mins(x.start)*60000;return [a,a+duration(x)*60000]};const [a,b]=interval(r);if(db.entries.some(x=>x.id!==r.id&&nameKey(x.employee)===nameKey(r.employee)&&(()=>{const [c,d]=interval(x);return a<d&&b>c})())){if(!confirm('This shift overlaps another saved shift. Save anyway?'))return}
 db.entries=db.entries.filter(x=>x.id!==r.id);db.entries.push(r);db.employee=r.employee;selectDatePeriod(r.date);reset();persist();weekRender();toast('Entry saved')};
@@ -47,5 +63,5 @@ for(const id of ['supervisor','signed'])$(id).oninput=()=>{db.signoffs[signKey()
 $('restore').onclick=()=>$('file').click();
 $('file').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;const x=JSON.parse(await f.text());if(!x||!Array.isArray(x.entries)||!x.entries.every(valid)||!x.signoffs||typeof x.signoffs!=='object'||Array.isArray(x.signoffs)||new Set(x.entries.map(r=>r.id)).size!==x.entries.length)throw Error('Invalid timesheet backup');if(!confirm('Replace all local timesheet records with this backup?'))return;db={...empty(),...x};$('employee').value=db.employee||'';selectWeek(db.week||today());reset();persist();showSign();weekRender();toast('Backup imported')}catch(err){alert(err.message||'Could not import backup')}finally{e.target.value=''}};
 if(db.draft&&ids.every(id=>typeof db.draft[id]==='string')){for(const id of ids)$(id).value=db.draft[id];editing=db.entries.some(r=>r.id===db.draft.editing)?db.draft.editing:null;if(editing){$('editorTitle').textContent='Edit daily entry';$('saveEntry').textContent='Update entry';$('cancelEdit').hidden=false}}else reset();
-updateEntry();showSign();weekRender();
+updateEntry();showSign();weekRender();if(!editing&&!$('job').value.trim())fillLatestTicket();
 if(!window.InvoiceAndroid&&location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{});
