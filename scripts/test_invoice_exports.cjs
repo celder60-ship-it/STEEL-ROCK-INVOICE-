@@ -56,12 +56,9 @@ async function main(){
   await description.fill(fullDescription);
   assert.equal(await description.inputValue(),fullDescription);
   await page.waitForFunction(()=>{const t=document.querySelector('[data-i="0"][data-r=description]');return t.clientHeight>=t.scrollHeight-2});
-  await page.locator('#dockDescriptions').click();
-  await page.locator('#descriptionReader').waitFor({state:'visible'});
-  assert.equal(await page.locator('#descriptionReaderRows .reader-description').first().textContent(),fullDescription);
-  await page.locator('#closeDescriptions').click();
+  assert.equal(await page.locator('#dockDescriptions,#fullDescriptions').count(),0);
   await description.fill('Field service test — invoice export');
-  console.log('Full mobile description layout and reader passed.');
+  console.log('Full mobile description layout passed.');
   const watermarkBefore=await paperGeometry();
   await page.locator('#remove-last').click();
   assert.deepEqual(await paperGeometry(),watermarkBefore,
