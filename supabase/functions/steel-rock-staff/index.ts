@@ -1,8 +1,4 @@
-// Steel Rock employee code generator. Privileged API; never expose service key.
-// Authenticated using a high-entropy manager setup code, stored SHA-256-hashed
-// in a server-only, RLS-protected table. New employee passwords are shown once.
-// The client app signs in with Supabase Auth using a synthetic internal username;
-// normal Supabase invoice RLS stays enforced for each employee's real Auth UUID.
+// Steel Rock staff management: only Cody's verified Auth UUID and active employer role may manage accounts.
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 
 const projectUrl=Deno.env.get("SUPABASE_URL")||"";
@@ -35,18 +31,21 @@ function corsHeaders(origin){
     "Content-Type":"application/json","Cache-Control":"no-store"};
 }
 function respond(data,status,origin){return new Response(JSON.stringify(data),{status,headers:corsHeaders(origin)})}
-async function requireAdmin(code){
-  if(typeof code!=="string"||code.length<20||code.length>128)return false;
-  const {data,error}=await admin.from("steel_rock_admin_secrets").select("secret_sha256").eq("id",1).single();
-  if(error||!data?.secret_sha256)throw new Error("Admin setup is unavailable.");
-  return safeCompare(await sha256(code.trim().toUpperCase()),data.secret_sha256);
+const administratorId="914a8111-f059-4940-a8bf-f3ab62da6a10";
+async function requireAdmin(req){
+  const token=(req.headers.get("authorization")||"").match(/^Bearer (.+)$/i)?.[1];
+  if(!token)return false;
+  const {data,error}=await admin.auth.getUser(token);
+  if(error||data?.user?.id!==administratorId)return false;
+  const {data:profile,error:profileError}=await admin.from("invoice_profiles").select("role,active").eq("user_id",administratorId).single();
+  return !profileError&&profile?.active===true&&profile.role==="employer";
 }
 async function directory(){
   const {data,error}=await admin.from("steel_rock_employee_directory")
-    .select("employee_id,display_name,enabled,created_at,updated_at")
+    .select("employee_id,display_name,enabled,created_at,updated_at,auth_user_id")
     .order("created_at",{ascending:true});
   if(error)throw error;
-  return data||[];
+  return (data||[]).map(({auth_user_id,...item})=>({...item,isAdministrator:auth_user_id===administratorId}));
 }
 async function createStaff(name,enabled=true){
   const display=String(name||"").replace(/\s+/g," ").trim();
@@ -91,6 +90,7 @@ async function staffRecord(id){
 }
 async function setEnabled(id,enabled){
   const e=await staffRecord(id);
+  if(e.auth_user_id===administratorId)throw new Error("Administrator account cannot be disabled here.");
   if(enabled){
     const a=await admin.from("steel_rock_employee_directory").update({enabled:true,updated_at:new Date().toISOString()}).eq("employee_id",id);
     if(a.error)throw a.error;
@@ -106,6 +106,7 @@ async function setEnabled(id,enabled){
 }
 async function resetPasscode(id){
   const staff=await staffRecord(id);
+  if(staff.auth_user_id===administratorId)throw new Error("Administrator access code cannot be reset here.");
   const code=generatePasscode();
   const {error}=await admin.auth.admin.updateUserById(staff.auth_user_id,{password:code});
   if(error)throw new Error("Could not reset employee code.");
@@ -170,14 +171,6 @@ async function invoiceSummary(){
     totalCents:incompleteCount?null:totalCents};
 }
 
-async function rotateAdminCode(){
-  const next=generateAdminKey();
-  const digest=await sha256(next);
-  const {error}=await admin.from("steel_rock_admin_secrets")
-    .update({secret_sha256:digest,updated_at:new Date().toISOString()}).eq("id",1);
-  if(error)throw new Error("Could not rotate the admin code.");
-  return {newAdminCode:next};
-}
 Deno.serve(async req=>{
   const origin=req.headers.get("origin")||"";
   if(origin&&!allowedOrigins.has(origin))return respond({error:"Origin not allowed."},403,origin);
@@ -190,18 +183,8 @@ Deno.serve(async req=>{
     const body=await req.json();
     if(!body||typeof body!=="object")return respond({error:"Invalid request."},400,origin);
     const action=String(body.action||"");
-    // Public signup creates an inactive employee only. Company data remains inaccessible until the sole administrator enables the account.
-    if(action==="self-register"){
-      const name=String(body.name||"").replace(/\s+/g," ").trim();
-      if(name.length<2||name.length>100)return respond({error:"Enter an employee name (2–100 characters)."},400,origin);
-      const {data:allowed,error:limitError}=await admin.rpc("steel_rock_claim_registration_slot");
-      if(limitError)throw limitError;
-      if(!allowed)return respond({error:"Registration limit reached. Try again later or contact the administrator."},429,origin);
-      return respond(await createStaff(name,false),200,origin);
-    }
-    if(!(await requireAdmin(body.adminCode))){
-      return respond({error:"Invalid administrator code."},401,origin);
-    }
+    if(!(await requireAdmin(req)))return respond({error:"Only Cody Elder can administer employee accounts."},403,origin);
+    if(action==="self-register")return respond({error:"Employee self-registration is closed."},403,origin);
     if(action==="list")return respond({employees:await directory()},200,origin);
     if(action==="summary")return respond(await invoiceSummary(),200,origin);
     if(action==="create")return respond(await createStaff(body.name),200,origin);
@@ -209,7 +192,7 @@ Deno.serve(async req=>{
       return respond(await setEnabled(normalId(body.employeeId),action==="enable"),200,origin);
     }
     if(action==="reset")return respond(await resetPasscode(normalId(body.employeeId)),200,origin);
-    if(action==="rotate")return respond(await rotateAdminCode(),200,origin);
+
     return respond({error:"Unknown action."},400,origin);
   }catch(e){
     const msg=e instanceof Error?e.message:"Unable to complete the request.";
