@@ -48,7 +48,7 @@ async function directory(){
   if(error)throw error;
   return data||[];
 }
-async function createStaff(name){
+async function createStaff(name,enabled=true){
   const display=String(name||"").replace(/\s+/g," ").trim();
   if(display.length<2||display.length>100)throw new Error("Enter an employee name (2–100 characters).");
   let id="",exists=true;
@@ -70,16 +70,16 @@ async function createStaff(name){
   if(authError||!created?.user?.id)throw new Error(authError?.message||"Could not create the employee login.");
   const userId=created.user.id;
   const {error:profileError}=await admin.from("invoice_profiles")
-    .insert({user_id:userId,display_name:display,role:"employee",active:true});
+    .insert({user_id:userId,display_name:display,role:"employee",active:enabled});
   if(profileError){await admin.auth.admin.deleteUser(userId);throw new Error("Employee profile could not be saved.");}
   const {error:directoryError}=await admin.from("steel_rock_employee_directory")
-    .insert({employee_id:id,auth_user_id:userId,display_name:display,enabled:true});
+    .insert({employee_id:id,auth_user_id:userId,display_name:display,enabled});
   if(directoryError){
     await admin.from("invoice_profiles").delete().eq("user_id",userId);
     await admin.auth.admin.deleteUser(userId);
     throw new Error("Employee directory could not be saved.");
   }
-  return {employeeId:id,displayName:display,accessCode:code,
+  return {employeeId:id,displayName:display,accessCode:code,pendingApproval:!enabled,
     appUrl:"https://celder60-ship-it.github.io/STEEL-ROCK-INVOICE-/"};
 }
 async function staffRecord(id){
@@ -189,10 +189,19 @@ Deno.serve(async req=>{
     if(size>8192)return respond({error:"Request too large."},413,origin);
     const body=await req.json();
     if(!body||typeof body!=="object")return respond({error:"Invalid request."},400,origin);
+    const action=String(body.action||"");
+    // Public signup creates an inactive employee only. Company data remains inaccessible until the sole administrator enables the account.
+    if(action==="self-register"){
+      const name=String(body.name||"").replace(/\s+/g," ").trim();
+      if(name.length<2||name.length>100)return respond({error:"Enter an employee name (2–100 characters)."},400,origin);
+      const {data:allowed,error:limitError}=await admin.rpc("steel_rock_claim_registration_slot");
+      if(limitError)throw limitError;
+      if(!allowed)return respond({error:"Registration limit reached. Try again later or contact the administrator."},429,origin);
+      return respond(await createStaff(name,false),200,origin);
+    }
     if(!(await requireAdmin(body.adminCode))){
       return respond({error:"Invalid administrator code."},401,origin);
     }
-    const action=String(body.action||"");
     if(action==="list")return respond({employees:await directory()},200,origin);
     if(action==="summary")return respond(await invoiceSummary(),200,origin);
     if(action==="create")return respond(await createStaff(body.name),200,origin);
