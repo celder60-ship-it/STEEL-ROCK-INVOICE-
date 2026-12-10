@@ -205,7 +205,7 @@
    const allowed=new Set(teamRows.filter(row=>cloud.profile?.active&&(isAdmin()||row.created_by===cloud.user?.id)).map(row=>row.id));
    for(const id of selectedPDFIds)if(!allowed.has(id))selectedPDFIds.delete(id);
    $('teamSelectPDF').hidden=selectingTicket||!visiblePDFRows.length;
-   $('teamSelectPDF').textContent=selectingPDF?'Cancel PDF selection':'Select invoices for PDF';
+   $('teamSelectPDF').textContent=selectingPDF?'Cancel PDF selection':'Save Invoice to PDF';
    $('teamSelectPDF').disabled=pdfBusy;
    $('teamSelectAllPDF').hidden=!selectingPDF;
    $('teamSelectAllPDF').disabled=pdfBusy||!visiblePDFRows.length;
