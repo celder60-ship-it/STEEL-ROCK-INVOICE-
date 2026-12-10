@@ -10,7 +10,9 @@
  const status=$('teamStatus'),list=$('teamList');
  let teamRows=[],linkedEmployees=[],selectedEmployee=null,busy=false;
  const mine=inv=>Boolean(cloud.profile&&cloud.user?.id&&inv.cloudOwnerId===cloud.user.id);
- const readonly=()=>Boolean(current.cloudId&&!mine(current));
+ const isAdmin=()=>cloud.profile?.active===true&&cloud.profile.role==='employer';
+ const canEdit=inv=>mine(inv)||isAdmin();
+ const readonly=()=>Boolean(current.cloudId&&!canEdit(current));
  function tell(message){status.textContent=message;const login=$('loginStatus');if(login)login.textContent=message}
  function lockEditor(){
    const viewOnly=readonly();
@@ -18,9 +20,11 @@
    for(const id of ['save','delete','add','remove-last','add-fuel','add-hotel','copy-description','undo-description','settings']){
      const e=$(id);if(e)e.disabled=viewOnly;
    }
+   $('delete').disabled=Boolean(current.cloudId&&!mine(current));
    $('employee-name').readOnly=Boolean(cloud.profile)||viewOnly;
    // A colleague's invoice remains printable/exportable even when not editable.
-   if(viewOnly)$('status').textContent='Team invoice · view only · original employee can edit';
+   if(viewOnly)$('status').textContent='Team invoice · view only · original employee or administrator can edit';
+   else if(current.cloudId&&!mine(current)&&isAdmin())$('status').textContent='Administrator editing · '+current.employeeName+' · original employee retained';
  }
  window.steelRockTeamReadOnly=lockEditor;
  function setup(){
@@ -217,19 +221,29 @@
      info.textContent='Date: '+workDateLabel(row.data?.date)+' · '+(row.data?.customer||'No customer');
      const who=document.createElement('small');
      who.textContent='Employee: '+(row.employee_name||'Unassigned')+
-       (row.created_by===cloud.user?.id?' · Yours':' · View only');
+       (row.created_by===cloud.user?.id?' · Yours':isAdmin()?' · Edit as administrator':' · View only');
      b.append(title,info,who);
-     b.onclick=()=>openTeam(row);list.append(b);
+     b.onclick=()=>openTeam(row).catch(error=>{tell('Could not open invoice: '+error.message);toast('Could not open invoice: '+error.message);});list.append(b);
    }
  }
- function openTeam(row){
+ async function openTeam(row){
    const pending=db.invoices.find(inv=>inv.cloudId===row.id&&inv.cloudSyncPending);
    if(pending&&!confirm('You have unsent local changes to this invoice. Open the shared version instead?'))return;
-   if(!confirm('Open team invoice '+row.invoice_number+'? Your current draft will be replaced. Save it first if needed.'))return;
-   current=cloud.normalize(row);if(!current.id)current.id=row.id;
-   render();persist();lockEditor();
-   window.SteelRockUI?.workspace();
-   toast(mine(current)?'Your shared invoice is ready to edit.':'Team invoice opened in view-only mode.');
+   const currentSaved=db.invoices.find(inv=>inv.id===current.id)||teamRows.find(r=>r.id===current.cloudId);
+   const baseline=currentSaved?.data?cloud.normalize(currentSaved):currentSaved;
+   const hasWork=Boolean(current.customer||current.date||current.location||current.notes||current.rows?.some(r=>!r.formula&&[r.qty,r.description,r.price,r.unit].some(v=>String(v??'').trim())));
+   const dirty=hasWork&&(!baseline||JSON.stringify(current)!==JSON.stringify(baseline));
+   if(dirty&&!confirm('Open invoice '+row.invoice_number+'? Save your current unsaved changes first if needed.'))return;
+   const previous=current;
+   try{
+     current=cloud.normalize(row);if(!current.id)current.id=row.id;
+     current.business={...db.business,...(current.business||{})};
+     if(!Array.isArray(current.rows))current.rows=[];
+     window.SteelRockUI?.workspace();
+     render();persist();lockEditor();
+     requestAnimationFrame(()=>resize());
+   }catch(error){current=previous;render();throw error;}
+   toast(mine(current)?'Your shared invoice is ready to edit.':isAdmin()?'Employee invoice opened for administrator editing.':'Team invoice opened in view-only mode.');
    window.scrollTo({top:0,behavior:'smooth'});
  }
 
@@ -237,7 +251,7 @@
  // Do not overwrite unsent edits, other employees' records, or local-only
  // invoices. Supabase is authoritative for the numbers of synced invoices.
  function reconcileSavedInvoiceNumbers(){
-   const owned=new Map(teamRows.filter(row=>row.created_by===cloud.user?.id)
+   const owned=new Map(teamRows.filter(row=>isAdmin()||row.created_by===cloud.user?.id)
      .map(row=>[row.id,row]));
    let changed=false,refreshEditor=false;
    for(let i=0;i<db.invoices.length;i++){
@@ -305,11 +319,11 @@
  }
  const oldSave=$('save').onclick;
  $('save').onclick=async()=>{
-   if(readonly()){toast('Only the employee who created this invoice can edit it.');return}
+   if(readonly()){toast('Only the original employee or administrator can edit this invoice.');return}
    if(!cloud.profile){oldSave();return}
    if(!String(current.number||'').trim()){toast('Enter an invoice number.');return}
-   current.employeeName=cloud.profile.display_name;
-   db.employeeName=current.employeeName;
+   if(!current.cloudId||mine(current))current.employeeName=cloud.profile.display_name;
+   db.employeeName=cloud.profile.display_name;
    $('employee-name').value=current.employeeName;
    current.cloudSyncPending=true;
    savedLocal(current);
@@ -386,13 +400,13 @@
  $('teamSearch').oninput=showTeam;
  $('teamUpload').onclick=async()=>{
    if(!cloud.profile)return;
-   const records=db.invoices.filter(i=>!i.cloudId||i.cloudSyncPending).filter(i=>!i.cloudId||mine(i));
+   const records=db.invoices.filter(i=>!i.cloudId||i.cloudSyncPending).filter(i=>!i.cloudId||canEdit(i));
    if(!records.length){toast('All your local invoices are already uploaded.');return}
    if(!confirm('Upload '+records.length+' local invoice(s) as '+cloud.profile.display_name+'? New invoices receive a unique team number unless you manually entered a ticket number.'))return;
    let done=0;
    for(const inv of records){
      try{
-       const copy=structuredClone(inv);copy.employeeName=cloud.profile.display_name;
+       const copy=structuredClone(inv);if(!copy.cloudId||mine(copy))copy.employeeName=cloud.profile.display_name;
        const row=await cloud.saveInvoice(copy);
        const synced=cloud.normalize(row);if(!synced.id)synced.id=copy.id;
        const index=db.invoices.findIndex(x=>x.id===copy.id||x.cloudId===row.id);
