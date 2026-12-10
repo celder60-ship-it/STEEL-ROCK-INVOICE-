@@ -218,7 +218,7 @@
   // iPhone Safari normally downloads images to Files instead of Photos.
   // Create the PNG first, then require a fresh tap for the iOS share sheet.
   // The same image stays visible for the long-press Save Image fallback.
-  function showIphoneImageSave(blob,filename){
+  function showIphoneImageSave(blob,filename,shareMode=false){
     const id='steelRockImageSave';
     const old=document.getElementById(id);
     if(old){if(old.open)old.close();old.remove()}
@@ -272,11 +272,12 @@
     const download=dialog.querySelector('.download-photo');
     download.href=url;download.download=filename;
     const share=dialog.querySelector('.save-photo');
+    if(shareMode){dialog.querySelector('h2').textContent='Share invoice image';dialog.querySelector('p').textContent='Share the full PNG invoice using your phone’s share menu.';share.textContent='Share Image';dialog.querySelector('.image-help').textContent='Choose Messages, email, or another available sharing app.';}
     const supported=typeof navigator.share==='function'&&
       (typeof navigator.canShare!=='function'||navigator.canShare({files:[file]}));
     if(!supported){
       share.hidden=true;
-      dialog.querySelector('p').textContent='Touch and hold the invoice image to save it to Photos, or open the full image.';
+      dialog.querySelector('p').textContent=shareMode?'This browser cannot share files directly. Save the PNG and attach it to your message or email.':'Touch and hold the invoice image to save it to Photos, or open the full image.';
     }else{
       share.onclick=()=>{
         // Immediate call from the tap, avoiding expired iOS user activation.
@@ -287,14 +288,14 @@
               if(error?.name!=='AbortError'){
                 console.error('iPhone image sharing failed',error);
                 dialog.querySelector('.image-help').textContent=
-                  'Sharing was unavailable. Touch and hold the image, then choose Save to Photos.';
+                  shareMode?'Sharing was unavailable. Save the PNG and attach it manually.':'Sharing was unavailable. Touch and hold the image, then choose Save to Photos.';
               }
             }
           );
         }catch(error){
           console.error('Could not open iPhone image sharing',error);
           dialog.querySelector('.image-help').textContent=
-            'Open the full image or touch and hold it to save to Photos.';
+            shareMode?'Save the PNG and attach it manually.':'Open the full image or touch and hold it to save to Photos.';
         }
       };
     }
@@ -377,10 +378,10 @@
     finally{previewing=false;buttons.forEach(b=>{b.disabled=false;b.textContent='Preview'})}
   }
   let exporting=false;
-  async function exportInvoice(format){
-    if(exporting)return;
+  async function exportInvoice(format,shareMode=false){
+    if(exporting||previewing)return;
     exporting=true;
-    const buttons=[document.querySelector('#save-pdf'),document.querySelector('#save-image')];
+    const buttons=['#save-pdf','#save-image','#share-image','#dockPdf','#dockImage','#dockShareImage'].map(id=>document.querySelector(id)).filter(Boolean);
     buttons.forEach(b=>b.disabled=true);
     try{
       calc();
@@ -388,12 +389,17 @@
       const filename='Invoice-'+(String(snapshot.number||'draft').replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,80)||'draft')+'.'+format;
       const canvases=await renderPages(snapshot);
       const blob=format==='pdf'?await createPDF(canvases):await createPNG(canvases);
-      await saveFile(blob,filename);
+      if(shareMode){
+        const cap=window.Capacitor;
+        if(cap?.getPlatform?.()==='ios'&&typeof cap.nativePromise==='function')await saveFile(blob,filename);
+        else showIphoneImageSave(blob,filename,true);
+      }else await saveFile(blob,filename);
     }catch(e){console.error(e);alert(e?.message||'Unable to export this invoice. Please try again.')}
     finally{exporting=false;buttons.forEach(b=>b.disabled=false)}
   }
   if(isIphoneBrowser())document.querySelector('#save-image').textContent='Save Image / Photos';
   document.querySelector('#save-pdf').onclick=()=>exportInvoice('pdf');
   document.querySelector('#save-image').onclick=()=>exportInvoice('png');
+  const shareButton=document.querySelector('#share-image');if(shareButton)shareButton.onclick=()=>exportInvoice('png',true);
   document.querySelector('#preview-invoice').onclick=previewInvoice;
 })();
