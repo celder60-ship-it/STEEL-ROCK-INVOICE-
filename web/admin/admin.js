@@ -10,7 +10,7 @@
     const p=$('status');p.textContent=message;p.className=error?'error':'good';
   }
   async function apiCall(action,args={}){
-    if(cloud?.profile?.role!=='employer')throw new Error('Sign in as Cody Elder using your normal employee login.');
+    if(cloud?.profile?.role!=='employer')throw new Error('Sign in using your normal administrator employee login.');
     const token=await cloud.getToken();
     const res=await fetch(api,{
       method:'POST',mode:'cors',cache:'no-store',credentials:'omit',
@@ -92,7 +92,7 @@
           status(e.display_name+(next==='disable'?' disabled.':' enabled.'));
         }catch(err){status(err.message,true)}finally{toggle.disabled=false}
       };
-      if(e.isAdministrator){active.textContent='Administrator — Cody Elder';}else{tools.append(reset,toggle);}card.append(name,id,active,tools);box.append(card);
+      if(e.isAdministrator){active.textContent='Administrator';}else{tools.append(reset,toggle);}card.append(name,id,active,tools);box.append(card);
     }
   }
   const cad=cents=>new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(cents/100);
@@ -130,9 +130,9 @@
   async function openAdmin(){
     try{
       const profile=await cloud.restore();
-      if(profile?.role!=='employer'){lock();status('Only Cody Elder can open this page. Sign in with your normal invoice app login.',true);return;}
+      if(profile?.role!=='employer'){lock();status('Only Cody Elder and Jamie Hilier can open this page. Sign in with your normal invoice app login.',true);return;}
       await refresh();$('adminEntry').hidden=true;$('adminArea').hidden=false;
-      status('Signed in as Cody Elder — Administrator.');
+      status('Signed in as '+profile.display_name+' — Administrator.');
     }catch(err){lock();status(err.message,true)}
   }
   $('createForm').onsubmit=async event=>{
