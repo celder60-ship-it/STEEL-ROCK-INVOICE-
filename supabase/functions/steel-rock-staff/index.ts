@@ -38,14 +38,14 @@ async function requireAdmin(req){
   const {data,error}=await admin.auth.getUser(token);
   if(error||!administratorIds.has(data?.user?.id))return false;
   const {data:profile,error:profileError}=await admin.from("invoice_profiles").select("role,active").eq("user_id",data.user.id).single();
-  return !profileError&&profile?.active===true&&profile.role==="employer";
+  return !profileError&&profile?.active===true&&profile.role==="employer"?data.user.id:false;
 }
-async function directory(){
+async function directory(callerId){
   const {data,error}=await admin.from("steel_rock_employee_directory")
     .select("employee_id,display_name,enabled,created_at,updated_at,auth_user_id")
     .order("created_at",{ascending:true});
   if(error)throw error;
-  return (data||[]).map(({auth_user_id,...item})=>({...item,isAdministrator:administratorIds.has(auth_user_id)}));
+  return (data||[]).map(({auth_user_id,...item})=>({...item,isAdministrator:administratorIds.has(auth_user_id),isSelf:auth_user_id===callerId}));
 }
 async function createStaff(name,enabled=true){
   const display=String(name||"").replace(/\s+/g," ").trim();
@@ -104,9 +104,9 @@ async function setEnabled(id,enabled){
   }
   return {employeeId:id,enabled};
 }
-async function resetPasscode(id){
+async function resetPasscode(id,callerId){
   const staff=await staffRecord(id);
-  if(administratorIds.has(staff.auth_user_id))throw new Error("Administrator access code cannot be reset here.");
+  if(administratorIds.has(staff.auth_user_id)&&staff.auth_user_id!==callerId)throw new Error("Administrators can only reset their own administrator access code.");
   const code=generatePasscode();
   const {error}=await admin.auth.admin.updateUserById(staff.auth_user_id,{password:code});
   if(error)throw new Error("Could not reset employee code.");
@@ -183,22 +183,23 @@ Deno.serve(async req=>{
     const body=await req.json();
     if(!body||typeof body!=="object")return respond({error:"Invalid request."},400,origin);
     const action=String(body.action||"");
-    if(!(await requireAdmin(req)))return respond({error:"Only Cody Elder and Jamie Hilier can administer employee accounts."},403,origin);
+    const callerId=await requireAdmin(req);
+    if(!callerId)return respond({error:"Only Cody Elder and Jamie Hilier can administer employee accounts."},403,origin);
     if(action==="self-register")return respond({error:"Employee self-registration is closed."},403,origin);
-    if(action==="list")return respond({employees:await directory()},200,origin);
+    if(action==="list")return respond({employees:await directory(callerId)},200,origin);
     if(action==="summary")return respond(await invoiceSummary(),200,origin);
     if(action==="create")return respond(await createStaff(body.name),200,origin);
     if(action==="disable"||action==="enable"){
       return respond(await setEnabled(normalId(body.employeeId),action==="enable"),200,origin);
     }
-    if(action==="reset")return respond(await resetPasscode(normalId(body.employeeId)),200,origin);
+    if(action==="reset")return respond(await resetPasscode(normalId(body.employeeId),callerId),200,origin);
 
     return respond({error:"Unknown action."},400,origin);
   }catch(e){
     const msg=e instanceof Error?e.message:"Unable to complete the request.";
     // Do not leak administrator secrets, Supabase tokens or raw DB errors.
     console.error("Staff admin operation failed:",msg);
-    const safe=/^Enter an employee name|^Invalid employee ID|^Employee ID not found|^Could not/.test(msg);
+    const safe=/^Enter an employee name|^Invalid employee ID|^Employee ID not found|^Could not|^Administrators can only reset/.test(msg);
     return respond({error:safe?msg:"The staff service could not finish this request."},safe?400:500,origin);
   }
 });
