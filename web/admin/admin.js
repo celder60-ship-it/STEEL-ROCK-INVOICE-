@@ -92,7 +92,35 @@
           status(e.display_name+(next==='disable'?' disabled.':' enabled.'));
         }catch(err){status(err.message,true)}finally{toggle.disabled=false}
       };
-      if(e.isAdministrator){active.textContent=e.isSelf?'Administrator — your account':'Administrator';reset.textContent=e.isSelf?'Reset my access code':'Reset administrator code';tools.append(reset);}else{tools.append(reset,toggle);}card.append(name,id,active,tools);box.append(card);
+      if(e.isAdministrator){
+        active.textContent=(e.isProtectedAdministrator?'Original administrator':'Administrator')+(e.isSelf?' — your account':'');
+        reset.textContent=e.isSelf?'Reset my access code':'Reset administrator code';
+        if(e.isSelf||e.canManageRoles)tools.append(reset);
+      }else{tools.append(reset,toggle);}
+      if(e.canManageRoles&&!e.isProtectedAdministrator&&(e.enabled||e.isAdministrator)){
+        const role=document.createElement('button');role.type='button';
+        role.textContent=e.isAdministrator?'Remove administrator access':'Make administrator';
+        role.onclick=async()=>{
+          const action=e.isAdministrator?'demote':'promote';
+          if(!confirm(action==='promote'?'Grant '+e.display_name+' access to all invoices, company financial totals and employee management?':'Return '+e.display_name+' to ordinary employee access?'))return;
+          role.disabled=true;
+          try{await apiCall(action,{employeeId:e.employee_id});await refresh();status(action==='promote'?e.display_name+' is now an administrator.':e.display_name+' is now an employee.');}
+          catch(err){status(err.message,true)}finally{role.disabled=false}
+        };
+        tools.append(role);
+      }
+      if(e.canManageRoles&&!e.isSelf){
+        const remove=document.createElement('button');remove.type='button';remove.className='danger';
+        remove.textContent='Remove account';
+        remove.onclick=async()=>{
+          if(!confirm('Remove '+e.display_name+' from linked accounts? Their login will be disabled and they will no longer have access. All saved invoices and financial history will be preserved.'))return;
+          remove.disabled=true;
+          try{await apiCall('remove',{employeeId:e.employee_id});await refresh();status(e.display_name+' removed. Invoice history retained.');}
+          catch(err){status(err.message,true)}finally{remove.disabled=false}
+        };
+        tools.append(remove);
+      }
+      card.append(name,id,active,tools);box.append(card);
     }
   }
   const cad=cents=>new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(cents/100);
@@ -130,7 +158,7 @@
   async function openAdmin(){
     try{
       const profile=await cloud.restore();
-      if(profile?.role!=='employer'){lock();status('Only Cody Elder and Jamie Hilier can open this page. Sign in with your normal invoice app login.',true);return;}
+      if(profile?.role!=='employer'){lock();status('Only active administrators can open this page. Sign in with your normal invoice app login.',true);return;}
       await refresh();$('adminEntry').hidden=true;$('adminArea').hidden=false;
       status('Signed in as '+profile.display_name+' — Administrator.');
     }catch(err){lock();status(err.message,true)}
