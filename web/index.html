@@ -469,10 +469,10 @@ function savedList(){
   window.SteelRockDashboard?.refresh();
 }
 function render(){current.gst=5;current.pst=0;$('#employee-name').value=current.employeeName||'';$$('[data-f]').forEach(e=>e.value=current[e.dataset.f]??'');$$('[data-b]').forEach(e=>e.value=current.business[e.dataset.b]||'');renderRows();savedList();if($('#undo-description'))$('#undo-description').hidden=!current.descriptionBeforeCopy;if(window.steelRockTeamReadOnly)window.steelRockTeamReadOnly()}
-document.addEventListener('input',e=>{const t=e.target;if(t.id==='employee-name'){current.employeeName=t.value;db.employeeName=t.value;persist();savedList();}if(t.dataset.f){current[t.dataset.f]=t.value;if(t.dataset.f==='number')current.manualTicketNumber=true;if(['gst','pst'].includes(t.dataset.f)){current[t.dataset.f]=Math.min(100,Math.max(0,Number(t.value)||0))}calc();persist()}if(t.dataset.b){current.business[t.dataset.b]=t.value;$$(`[data-b="${t.dataset.b}"]`).filter(x=>x!==t).forEach(x=>x.value=t.value);persist()}if(t.dataset.r){current.rows[+t.dataset.i][t.dataset.r]=t.value;if(t.dataset.r==='description'){const row=current.rows[+t.dataset.i];if(+t.dataset.i>0&&/fuel.*15\s*%/i.test(t.value)&&!isFuelRow(row))row.formula='fuel15';else if(isFuelRow(row)&&!/^fuel surcharge/i.test(t.value)){delete row.formula;delete row.fuelPercent}}calc();persist()}if(t.tagName==='TEXTAREA')resize()});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='employee-name'){current.employeeName=t.value;db.employeeName=t.value;persist();savedList();}if(t.dataset.f){current[t.dataset.f]=t.value;if(t.dataset.f==='number'){current.manualTicketNumber=true;delete current.autoTicketNumber;}if(['gst','pst'].includes(t.dataset.f)){current[t.dataset.f]=Math.min(100,Math.max(0,Number(t.value)||0))}calc();persist()}if(t.dataset.b){current.business[t.dataset.b]=t.value;$$(`[data-b="${t.dataset.b}"]`).filter(x=>x!==t).forEach(x=>x.value=t.value);persist()}if(t.dataset.r){current.rows[+t.dataset.i][t.dataset.r]=t.value;if(t.dataset.r==='description'){const row=current.rows[+t.dataset.i];if(+t.dataset.i>0&&/fuel.*15\s*%/i.test(t.value)&&!isFuelRow(row))row.formula='fuel15';else if(isFuelRow(row)&&!/^fuel surcharge/i.test(t.value)){delete row.formula;delete row.fuelPercent}}calc();persist()}if(t.tagName==='TEXTAREA')resize()});
 document.addEventListener('change',e=>{const t=e.target;if(!['qty','price'].includes(t.dataset?.r)||t.disabled||t.readOnly)return;const row=current.rows[Number(t.dataset.i)];if(!row)return;row[t.dataset.r]=t.value;calc();persist()});
 function deleteLine(index){if(!Number.isInteger(index)||index<0||index>=current.rows.length)return;const row=current.rows[index];const hasData=['qty','description','price','unit'].some(k=>String(row[k]??'').trim()!=='');if(hasData&&!confirm('Delete line '+(index+1)+' and its contents?'))return;current.rows.splice(index,1);renderRows();persist();toast('Line '+(index+1)+' deleted')}
-document.addEventListener('click',async e=>{const rm=e.target.closest('[data-remove]');if(rm){deleteLine(Number(rm.dataset.remove));return}const op=e.target.closest('[data-open]');if(op){const id=op.dataset.open;if(window.SteelRockAutoSave&&!(await window.SteelRockAutoSave.flush()))return;const saved=db.invoices.find(i=>i.id===id);if(!saved)return;current=structuredClone(saved);render();persist();window.SteelRockUI?.workspace()}});
+document.addEventListener('click',async e=>{const rm=e.target.closest('[data-remove]');if(rm){deleteLine(Number(rm.dataset.remove));return}const op=e.target.closest('[data-open]');if(op){const id=op.dataset.open;if(window.SteelRockAutoSave&&!(await window.SteelRockAutoSave.leave()))return;const saved=db.invoices.find(i=>i.id===id);if(!saved)return;current=structuredClone(saved);render();persist();window.SteelRockUI?.workspace()}});
 $('#add').onclick=()=>{current.rows.push(blankRow());renderRows();persist()};
 $('#remove-last').onclick=()=>{if(current.rows.length)deleteLine(current.rows.length-1);else toast('No lines left to delete')};
 $('#add-fuel').onclick=()=>{if(current.rows.some(isFuelRow)){toast('The automatic fuel line is already present');return}if(current.rows.length===0)current.rows.push(blankRow());current.rows.splice(1,0,{...blankRow(),qty:'1',description:'Fuel surcharge @ '+preferences.fuelPercent+'% × first line',formula:'fuelPct',fuelPercent:preferences.fuelPercent});renderRows();persist();toast('Automatic fuel line added at '+preferences.fuelPercent+'%')};
@@ -526,6 +526,7 @@ function buildPreviousTicketDraft(source,sharedRows,employeeName){
  const highest=Math.max(Number(draft.number)-1,...numbers,0);
  draft.number=String(highest+1).padStart(5,'0');
  draft.manualTicketNumber=true;
+ draft.autoTicketNumber=true;
  draft.employeeName=employeeName;
  // Reuse job and customer details, not the previous ticket identity, old date or quantities.
  draft.business={...draft.business,...(source.business||{})};
@@ -550,9 +551,10 @@ async function newFromPreviousTicket(){
  creatingPrevious=true;
  const buttons=[$('#newPrevious'),$('#floatingNextInvoice')];buttons.forEach(b=>b.disabled=true);
  try{
-   if(window.SteelRockAutoSave&&!(await window.SteelRockAutoSave.flush()))return;
-   const shared=await cloud.listInvoices();
-   const source=latestDescriptionSource(shared,cloud.user?.id,cloud.profile.display_name);
+   if(window.SteelRockAutoSave&&!(await window.SteelRockAutoSave.leave()))return;
+   let shared=[];try{shared=await cloud.listInvoices()}catch(error){console.warn('Using local invoice history',error)}
+   const ownCurrent=(!current.cloudId?String(current.employeeName||'').trim().toLowerCase()===String(cloud.profile.display_name||'').trim().toLowerCase():current.cloudOwnerId===cloud.user?.id);
+   const source=ownCurrent&&current.cloudSyncPending&&current.rows?.some(r=>!isFuelRow(r)&&String(r.description||'').trim())?current:latestDescriptionSource(shared,cloud.user?.id,cloud.profile.display_name);
    if(!source){toast('No previous saved invoice with job descriptions found.');return}
    if(!confirm('Create a new invoice from ticket '+source.number+'? Your current invoice is saved automatically.'))return;
    current=buildPreviousTicketDraft(source,shared,cloud.profile.display_name);
@@ -661,7 +663,7 @@ if(!db.fuel15Migration){current.rows.forEach((r,i)=>{if(i>0&&/fuel.*15\s*%/i.tes
    const selected=read().find(t=>t.id===get('templateChoice').value);
    if(!selected){toast('Select a saved job template first.');return}
    if(!confirm('Start a new invoice using '+selected.name+'? Your current invoice is saved automatically.'))return;
-   if(window.SteelRockAutoSave&&!(await window.SteelRockAutoSave.flush()))return;
+   if(window.SteelRockAutoSave&&!(await window.SteelRockAutoSave.leave()))return;
    current=fresh();
    current.rows=cleanedRows(selected.rows);
    if(!current.rows.length)current.rows=[blankRow()];
@@ -689,14 +691,14 @@ if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostn
  const q=id=>document.getElementById(id),form=q('teamLogin'),slot=q('loginAuthSlot');if(form&&slot)slot.append(form);
  const body=document.body;
  function closeMenu(){body.classList.remove('menu-open');q('menuToggle')?.setAttribute('aria-expanded','false')}
- function openMenu(){if(!body.classList.contains('logged-in'))return;if(body.classList.contains('view-editor'))void window.SteelRockAutoSave?.flush();body.classList.add('menu-open');q('menuToggle')?.setAttribute('aria-expanded','true')}
+ function openMenu(){if(!body.classList.contains('logged-in'))return;if(body.classList.contains('view-editor'))void window.SteelRockAutoSave?.leave();body.classList.add('menu-open');q('menuToggle')?.setAttribute('aria-expanded','true')}
  function workspace(){body.classList.remove('view-home');body.classList.add('view-editor');closeMenu();window.scrollTo(0,0);const main=document.querySelector('main');if(main){main.scrollLeft=0;main.scrollTop=0}requestAnimationFrame(()=>resize())}
  function home(){body.classList.add('view-home');body.classList.remove('view-editor');closeMenu();window.scrollTo(0,0)}
  function folder(id){openMenu();q('menuFolders').open=true;const b=[...document.querySelectorAll('#teamEmployeeBubbles button')].find(el=>el.dataset.employeeId===String(id));if(b)b.click();q('teamEmployeeBubbles')?.scrollIntoView({block:'nearest'})}
  q('menuToggle').onclick=()=>body.classList.contains('menu-open')?closeMenu():openMenu();
  q('menuClose').onclick=closeMenu;q('menuBackdrop').onclick=closeMenu;
  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
- q('menuHome').onclick=async()=>{if(!window.SteelRockAutoSave||await window.SteelRockAutoSave.flush())home()};
+ q('menuHome').onclick=async()=>{if(!window.SteelRockAutoSave||await window.SteelRockAutoSave.leave())home()};
  q('homeMine').onclick=()=>folder(window.SteelRockCloud?.user?.id);
  q('menuMine').onclick=()=>folder(window.SteelRockCloud?.user?.id);
  q('homeEmployees').onclick=()=>folder('all');
@@ -718,7 +720,7 @@ if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostn
  q('menuDuplicate').onclick=()=>{closeMenu();q('duplicate').click()};
  q('menuDelete').onclick=()=>{if(q('delete').disabled){toast('This invoice cannot be deleted by this account.');return}closeMenu();q('delete').click()};
  q('new').addEventListener('click',workspace);
- for(const id of ['homeTimesheet','administratorLink'])q(id).addEventListener('click',async e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();const href=q(id).href;if(!window.SteelRockAutoSave||await window.SteelRockAutoSave.flush())location.href=href;});
+ for(const id of ['homeTimesheet','administratorLink'])q(id).addEventListener('click',async e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();const href=q(id).href;if(!window.SteelRockAutoSave||await window.SteelRockAutoSave.leave())location.href=href;});
  window.SteelRockUI={setAuthenticated(active,name){
    body.classList.remove('auth-pending');body.classList.toggle('logged-in',Boolean(active));q('administratorLink').hidden=!(active&&window.SteelRockCloud?.profile?.role==='employer');q('homeEmployees').hidden=q('administratorLink').hidden;document.querySelector('.dashboard-revenue').hidden=q('administratorLink').hidden;
    if(!active){window.SteelRockPreferences?.syncEmployee(null);window.SteelRockTemplates?.refresh(null);q('menuInvoiceCount').textContent='Sign in to see invoices';for(const id of ['myInvoiceTotal','mySharedTotal','myMonthTotal','myInvoicedTotal','myMonthInvoiced'])q(id).textContent='—';q('dashboardStatus').textContent='Sign in to see your saved invoice counts.';home();return}
@@ -728,4 +730,4 @@ if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostn
    q('signedInName').textContent=label;q('drawerIdentity').textContent=label;q('welcomeTitle').textContent='Welcome, '+label;q('menuInvoiceCount').textContent='Loading invoice count…';
  },closeMenu,workspace,home};
 })();
-</script><script src="cloud-config.js?v=14"></script><script src="cloud-auth.js?v=24"></script><script src="team-invoices.js?v=52"></script><script src="native-ios.js"></script><script src="invoice-export.js?v=14"></script></body></html>
+</script><script src="cloud-config.js?v=14"></script><script src="cloud-auth.js?v=25"></script><script src="team-invoices.js?v=53"></script><script src="native-ios.js"></script><script src="invoice-export.js?v=14"></script></body></html>
