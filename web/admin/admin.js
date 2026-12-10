@@ -182,6 +182,24 @@
     try{await copy(privateMessage(recent));status('Employee login message copied. You can paste and send it privately.')}
     catch(err){status(err.message,true)}
   };
+  $('shareLogin').onclick=async()=>{
+    if(!recent)return;
+    const item=recent;
+    if(!confirm('Share login details for '+item.displayName+'? Choose a private recipient; the message contains their access code.'))return;
+    const text=privateMessage(item);
+    try{
+      if(typeof navigator.share==='function'&&(!navigator.canShare||navigator.canShare({text}))){
+        await navigator.share({title:'Steel Rock employee login',text});
+        status('Login share completed.');
+      }else{
+        await copy(text);
+        status('Login message copied. Paste it into a private text or email.');
+      }
+    }catch(err){
+      if(err?.name==='AbortError')return;
+      status('Unable to share directly. Use Copy employee login message instead.',true);
+    }
+  };
   $('hideLogin').onclick=()=>{clearCredentials();status('Employee access code hidden.')};
   $('refresh').onclick=()=>refresh().then(()=>status('Employee accounts refreshed.')).catch(err=>status(err.message,true));
   $('refreshSummary').onclick=()=>refreshSummary()
