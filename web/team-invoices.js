@@ -318,7 +318,9 @@
    }catch(error){$('menuInvoiceCount').textContent='Invoice count unavailable';tell('Could not refresh shared invoices: '+error.message);console.error(error)}
  }
  const oldSave=$('save').onclick;
+ let saving=false;
  $('save').onclick=async()=>{
+   if(saving)return;
    if(readonly()){toast('Only the original employee or administrator can edit this invoice.');return}
    if(!cloud.profile){oldSave();return}
    if(!String(current.number||'').trim()){toast('Enter an invoice number.');return}
@@ -326,29 +328,39 @@
    db.employeeName=cloud.profile.display_name;
    $('employee-name').value=current.employeeName;
    current.cloudSyncPending=true;
-   savedLocal(current);
-   const button=$('save');button.disabled=true;
-   tell('Saving invoice to the shared team library…');
+   const button=$('save'),editorStatus=$('status');
+   saving=true;button.disabled=true;button.textContent='Saving…';
+   let savedRow=null,saveError=null,displayError=null;
    try{
-     const row=await cloud.saveInvoice(current);
-     const synced=cloud.normalize(row);
+     savedLocal(current);
+     tell('Saving invoice to the shared team library…');
+     editorStatus.textContent='Saving to shared team library…';
+     savedRow=await cloud.saveInvoice(current);
+     if(!savedRow?.id)throw new Error('The server did not return a saved invoice.');
+     const synced=cloud.normalize(savedRow);
      if(!synced.id)synced.id=current.id;
-     const at=db.invoices.findIndex(i=>i.id===synced.id||i.cloudId===row.id);
+     const at=db.invoices.findIndex(i=>i.id===synced.id||i.cloudId===savedRow.id);
      if(at>=0)db.invoices[at]=structuredClone(synced);
      else db.invoices.unshift(structuredClone(synced));
      current=synced;
-     persist();render();
-     const rowAt=teamRows.findIndex(i=>i.id===row.id);
-     if(rowAt>=0)teamRows[rowAt]=row;else teamRows.unshift(row);
-     showTeam();
-     tell('Saved to team library · Invoice '+row.invoice_number);
-     toast('Invoice saved for the whole team');
+     const rowAt=teamRows.findIndex(i=>i.id===savedRow.id);
+     if(rowAt>=0)teamRows[rowAt]=savedRow;else teamRows.unshift(savedRow);
+     persist();render();showTeam();
    }catch(error){
      console.error(error);
-     tell('Saved on this device; team upload pending: '+error.message);
-     toast('Saved locally; team save failed: '+error.message);
-     savedList();
-   }finally{button.disabled=false;lockEditor()}
+     if(savedRow)displayError=error;else saveError=error;
+   }finally{
+     saving=false;button.textContent='Save invoice';lockEditor();
+     if(savedRow){
+       const message='Saved to team library · Invoice '+savedRow.invoice_number+' · '+savedRow.employee_name;
+       tell(message);editorStatus.textContent=message;
+       toast(displayError?'Invoice saved online. Refresh to update the display.':'Invoice saved successfully for '+savedRow.employee_name);
+     }else{
+       const message='Not saved to team library: '+(saveError?.message||'Unknown error')+'. Your local draft is retained.';
+       tell(message);editorStatus.textContent=message;toast(message);
+       try{savedList()}catch(error){console.error(error)}
+     }
+   }
  };
  const oldDelete=$('delete').onclick;
  $('delete').onclick=async()=>{
