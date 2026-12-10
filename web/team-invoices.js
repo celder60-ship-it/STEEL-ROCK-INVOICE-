@@ -238,7 +238,7 @@
    const request=++openRequest;
    if(!(await leaveInvoice()))return;
    if(request!==openRequest)return;
-   const pending=db.invoices.find(inv=>inv.cloudId===row.id&&inv.cloudSyncPending);
+   const pending=db.invoices.find(inv=>inv.cloudSyncPending&&(inv.cloudId===row.id||(!inv.cloudId&&inv.id===row.data?.id&&ownLocal(inv)&&row.created_by===cloud.user?.id)));
    if(pending){current=structuredClone(pending);window.SteelRockUI?.workspace();render();persist();toast('Opened local changes — cloud upload pending.');return;}
    let latest=row;
    try{latest=await cloud.getInvoice(row.id)}catch(error){tell('Opening last loaded invoice: '+error.message)}
@@ -376,6 +376,10 @@
        const shared=await cloud.listInvoices();
        const same=shared.find(r=>r.created_by===cloud.user?.id&&r.data?.id===snapshot.id);
        if(same&&fingerprint(cloud.normalize(same))===submitted)row=same;
+       else if(same&&!snapshot.cloudId&&manual&&confirm('The same invoice already exists online as ticket '+same.invoice_number+'. Apply the pending local edits to that saved ticket?')){
+         const latest=await cloud.getInvoice(same.id);
+         row=await cloud.saveInvoice({...snapshot,number:latest.invoice_number,cloudId:latest.id,cloudVersion:latest.version,cloudOwnerId:latest.created_by});
+       }
        else if(!same&&!snapshot.cloudId&&(snapshot.autoTicketNumber||manual&&confirm('Ticket '+snapshot.number+' is already in use. Save this local invoice with the next available ticket number instead?'))){
          const retry={...snapshot};delete retry.manualTicketNumber;
          row=await cloud.saveInvoice(retry);
