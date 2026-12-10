@@ -189,7 +189,7 @@
     obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
     obj(2,'<< /Type /Pages /Kids ['+canvases.map((_,i)=>(3+i*3)+' 0 R').join(' ')+'] /Count '+canvases.length+' >>');
     for(let i=0;i<canvases.length;i++){
-      const canvas=canvases[i],id=3+i*3,jpeg=new Uint8Array(await (await canvasBlob(canvas,'image/jpeg',.96)).arrayBuffer());
+      const canvas=canvases[i],id=3+i*3,jpeg=canvas.jpeg||new Uint8Array(await (await canvasBlob(canvas,'image/jpeg',.96)).arrayBuffer());
       obj(id,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im0 '+(id+1)+' 0 R >> >> /Contents '+(id+2)+' 0 R >>');
       offsets[id+1]=n;add((id+1)+' 0 obj\n<< /Type /XObject /Subtype /Image /Width '+canvas.width+' /Height '+canvas.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpeg.length+' >>\nstream\n');add(jpeg);add('\nendstream\nendobj\n');
       const stream='q\n612 0 0 792 0 0 cm\n/Im0 Do\nQ\n';
@@ -397,6 +397,30 @@
     }catch(e){console.error(e);alert(e?.message||'Unable to export this invoice. Please try again.')}
     finally{exporting=false;buttons.forEach(b=>b.disabled=false)}
   }
+  // Compress pages one invoice at a time to avoid holding many 300-DPI canvases in memory.
+  async function saveSelectedPDF(invoices,onProgress=()=>{}){
+    if(exporting||previewing)throw Error('An invoice export is already in progress.');
+    if(!Array.isArray(invoices)||!invoices.length)throw Error('Select at least one invoice.');
+    exporting=true;
+    try{
+      const encoded=[];
+      for(let i=0;i<invoices.length;i++){
+        const invoice=JSON.parse(JSON.stringify(invoices[i]));
+        if(!Array.isArray(invoice.rows)||!invoice.number)throw Error('Invalid invoice in selection.');
+        onProgress(i+1,invoices.length);
+        const pages=await renderPages(invoice);
+        for(const page of pages){
+          encoded.push({width:page.width,height:page.height,jpeg:new Uint8Array(await (await canvasBlob(page,'image/jpeg',.96)).arrayBuffer())});
+          page.width=0;page.height=0;
+        }
+      }
+      const blob=await createPDF(encoded);
+      const filename='Steel-Rock-Invoices-'+localTicketDate()+'-'+invoices.length+'-tickets.pdf';
+      await saveFile(blob,filename);
+      return {count:invoices.length,pages:encoded.length,filename};
+    }finally{exporting=false}
+  }
+  window.SteelRockInvoiceExport={saveSelectedPDF};
   if(isIphoneBrowser())document.querySelector('#save-image').textContent='Save Image / Photos';
   document.querySelector('#save-pdf').onclick=()=>exportInvoice('pdf');
   document.querySelector('#save-image').onclick=()=>exportInvoice('png');
