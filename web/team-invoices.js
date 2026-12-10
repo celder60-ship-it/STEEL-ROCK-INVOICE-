@@ -226,25 +226,29 @@
      b.onclick=()=>openTeam(row).catch(error=>{tell('Could not open invoice: '+error.message);toast('Could not open invoice: '+error.message);});list.append(b);
    }
  }
+ let openRequest=0;
  async function openTeam(row){
+   const request=++openRequest;
    const pending=db.invoices.find(inv=>inv.cloudId===row.id&&inv.cloudSyncPending);
    if(pending&&!confirm('You have unsent local changes to this invoice. Open the shared version instead?'))return;
-   const currentSaved=db.invoices.find(inv=>inv.id===current.id)||teamRows.find(r=>r.id===current.cloudId);
+   const currentSaved=db.invoices.find(inv=>current.cloudId?inv.cloudId===current.cloudId:inv.id===current.id)||teamRows.find(r=>r.id===current.cloudId);
    const baseline=currentSaved?.data?cloud.normalize(currentSaved):currentSaved;
    const hasWork=Boolean(current.customer||current.date||current.location||current.notes||current.rows?.some(r=>!r.formula&&[r.qty,r.description,r.price,r.unit].some(v=>String(v??'').trim())));
    const dirty=hasWork&&(!baseline||JSON.stringify(current)!==JSON.stringify(baseline));
-   if(dirty&&!confirm('Open invoice '+row.invoice_number+'? Save your current unsaved changes first if needed.'))return;
-   const previous=current;
-   try{
-     current=cloud.normalize(row);if(!current.id)current.id=row.id;
-     current.business={...db.business,...(current.business||{})};
-     if(!Array.isArray(current.rows))current.rows=[];
-     window.SteelRockUI?.workspace();
-     render();persist();lockEditor();
-     requestAnimationFrame(()=>resize());
-   }catch(error){current=previous;render();throw error;}
-   toast(mine(current)?'Your shared invoice is ready to edit.':isAdmin()?'Employee invoice opened for administrator editing.':'Team invoice opened in view-only mode.');
-   window.scrollTo({top:0,behavior:'smooth'});
+   if(dirty&&current.cloudId!==row.id&&!confirm('Open invoice '+row.invoice_number+'? Save your current unsaved changes first if needed.'))return;
+   let latest=row;
+   try{latest=await cloud.getInvoice(row.id)}catch(error){tell('Opening last loaded invoice: '+error.message)}
+   if(request!==openRequest)return;
+   if(latest.id!==row.id)throw new Error('Invoice identity did not match your selection.');
+   current=cloud.normalize(latest);
+   if(!current.id)current.id=latest.id;
+   current.business={...db.business,...(current.business||{})};
+   if(!Array.isArray(current.rows))current.rows=[];
+   window.SteelRockUI?.workspace();
+   render();persist();lockEditor();
+   requestAnimationFrame(()=>resize());
+   const message='Opened invoice '+current.number+' · '+current.employeeName;
+   tell(message);$('status').textContent=message;toast(message);
  }
 
  // Reconcile shared numbering corrections with copies saved on this phone.
