@@ -106,7 +106,7 @@ async function setEnabled(id,enabled){
 }
 async function resetPasscode(id,callerId){
   const staff=await staffRecord(id);
-  if(administratorIds.has(staff.auth_user_id)&&staff.auth_user_id!==callerId)throw new Error("Administrators can only reset their own administrator access code.");
+  if(!administratorIds.has(callerId))throw new Error("Only an authorized administrator can reset access codes.");
   const code=generatePasscode();
   const {error}=await admin.auth.admin.updateUserById(staff.auth_user_id,{password:code});
   if(error)throw new Error("Could not reset employee code.");
@@ -199,7 +199,7 @@ Deno.serve(async req=>{
     const msg=e instanceof Error?e.message:"Unable to complete the request.";
     // Do not leak administrator secrets, Supabase tokens or raw DB errors.
     console.error("Staff admin operation failed:",msg);
-    const safe=/^Enter an employee name|^Invalid employee ID|^Employee ID not found|^Could not|^Administrators can only reset/.test(msg);
+    const safe=/^Enter an employee name|^Invalid employee ID|^Employee ID not found|^Could not|^Only an authorized administrator/.test(msg);
     return respond({error:safe?msg:"The staff service could not finish this request."},safe?400:500,origin);
   }
 });
