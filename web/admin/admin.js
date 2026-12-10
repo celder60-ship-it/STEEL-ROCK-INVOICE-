@@ -77,7 +77,7 @@
         try{
           const output=await apiCall('reset',{employeeId:e.employee_id});
           showCredentials(output);
-          status(e.isSelf?'Your new code is ready. Copy it and keep it private before signing out.':'New code generated. Copy it for the employee.');
+          status(e.isSelf?'Your new code is ready. Copy it and keep it private before signing out.':(e.isAdministrator?'Replacement administrator code generated. Share it privately with '+e.display_name+'.':'New code generated. Copy it for the employee.'));
         }catch(err){status(err.message,true)}finally{reset.disabled=false}
       };
       const toggle=document.createElement('button');toggle.type='button';
@@ -92,7 +92,7 @@
           status(e.display_name+(next==='disable'?' disabled.':' enabled.'));
         }catch(err){status(err.message,true)}finally{toggle.disabled=false}
       };
-      if(e.isAdministrator){active.textContent=e.isSelf?'Administrator — your account':'Administrator';if(e.isSelf){reset.textContent='Reset my access code';tools.append(reset);}}else{tools.append(reset,toggle);}card.append(name,id,active,tools);box.append(card);
+      if(e.isAdministrator){active.textContent=e.isSelf?'Administrator — your account':'Administrator';reset.textContent=e.isSelf?'Reset my access code':'Reset administrator code';tools.append(reset);}else{tools.append(reset,toggle);}card.append(name,id,active,tools);box.append(card);
     }
   }
   const cad=cents=>new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(cents/100);
