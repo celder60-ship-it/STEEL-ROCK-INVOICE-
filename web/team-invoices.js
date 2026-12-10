@@ -10,6 +10,7 @@
  const status=$('teamStatus'),list=$('teamList');
  let teamRows=[],linkedEmployees=[],selectedEmployee=null,busy=false;
  let selectingTicket=false,selectedTicketId=null;
+ let selectingPDF=false,selectedPDFIds=new Set(),pdfBusy=false,visiblePDFRows=[];
  const mine=inv=>Boolean(cloud.profile&&cloud.user?.id&&inv.cloudOwnerId===cloud.user.id);
  const isAdmin=()=>cloud.profile?.active===true&&cloud.profile.role==='employer';
  const canEdit=inv=>mine(inv)||isAdmin();
@@ -200,10 +201,25 @@
  window.SteelRockDashboard={refresh:updateDashboard};
  function syncTicketSelection(visible){
    const selectable=visible.filter(row=>row.created_by===cloud.user?.id);
+   visiblePDFRows=visible.filter(row=>cloud.profile?.active&&(isAdmin()||row.created_by===cloud.user?.id));
+   const allowed=new Set(teamRows.filter(row=>cloud.profile?.active&&(isAdmin()||row.created_by===cloud.user?.id)).map(row=>row.id));
+   for(const id of selectedPDFIds)if(!allowed.has(id))selectedPDFIds.delete(id);
+   $('teamSelectPDF').hidden=selectingTicket||!visiblePDFRows.length;
+   $('teamSelectPDF').textContent=selectingPDF?'Cancel PDF selection':'Select invoices for PDF';
+   $('teamSelectPDF').disabled=pdfBusy;
+   $('teamSelectAllPDF').hidden=!selectingPDF;
+   $('teamSelectAllPDF').disabled=pdfBusy||!visiblePDFRows.length;
+   $('teamSelectAllPDF').textContent=visiblePDFRows.length&&visiblePDFRows.every(r=>selectedPDFIds.has(r.id))?'Clear visible selection':'Select all shown';
+   $('teamSaveSelectedPDF').hidden=!selectingPDF;
+   $('teamSaveSelectedPDF').disabled=pdfBusy||!selectedPDFIds.size;
+   if(!pdfBusy)$('teamSaveSelectedPDF').textContent='Save Selected PDF ('+selectedPDFIds.size+')';
+   $('teamPDFLabel').hidden=!selectingPDF;
+   $('teamPDFLabel').textContent=selectedPDFIds.size+' invoice(s) selected for one PDF. Selections stay when switching employee folders.';
+
    if(!selectable.some(row=>row.id===selectedTicketId))selectedTicketId=null;
    if(!selectable.length){selectingTicket=false;selectedTicketId=null}
    const selected=selectable.find(row=>row.id===selectedTicketId);
-   $('teamSelectInvoice').hidden=!selectable.length;
+   $('teamSelectInvoice').hidden=selectingPDF||!selectable.length;
    $('teamSelectInvoice').textContent=selectingTicket?'Cancel selection':'Select invoice';
    $('teamDeleteSelected').hidden=!selectingTicket;
    $('teamDeleteSelected').disabled=!selected||deletingTicket;
@@ -245,7 +261,14 @@
      who.textContent='Employee: '+(row.employee_name||'Unassigned')+
        (row.created_by===cloud.user?.id?' · Yours':isAdmin()?' · Edit as administrator':' · View only');
      b.append(title,info,who);
-     if(selectingTicket){
+     if(selectingPDF){
+       const eligible=cloud.profile?.active&&(isAdmin()||row.created_by===cloud.user?.id);
+       const selected=selectedPDFIds.has(row.id);
+       b.disabled=!eligible||pdfBusy;
+       b.setAttribute('aria-pressed',String(selected));b.classList.toggle('ticket-selected',selected);
+       const mark=document.createElement('span');mark.className='ticket-selection-mark';mark.textContent=selected?'☑ Selected':'☐ Select';b.prepend(mark);
+       b.onclick=()=>{if(!eligible||pdfBusy)return;if(selectedPDFIds.has(row.id))selectedPDFIds.delete(row.id);else selectedPDFIds.add(row.id);showTeam()};
+     }else if(selectingTicket){
        const eligible=row.created_by===cloud.user?.id;
        b.disabled=!eligible;
        b.setAttribute('aria-pressed',String(row.id===selectedTicketId));
@@ -571,7 +594,7 @@
    }finally{button.disabled=false;busy=false}
  };
  $('teamSelectInvoice').onclick=()=>{
-   if(deletingTicket)return;
+   if(deletingTicket||pdfBusy||selectingPDF)return;
    selectingTicket=!selectingTicket;selectedTicketId=null;showTeam();
  };
  $('teamDeleteSelected').onclick=async()=>{
@@ -583,7 +606,39 @@
    if(ok){selectingTicket=false;selectedTicketId=null}
    showTeam();
  };
- window.SteelRockCancelSelection=()=>{selectingTicket=false;selectedTicketId=null;if(cloud.profile)showTeam()};
+ $('teamSelectPDF').onclick=()=>{
+   if(pdfBusy||deletingTicket)return;
+   selectingPDF=!selectingPDF;selectedPDFIds.clear();selectingTicket=false;selectedTicketId=null;showTeam();
+ };
+ $('teamSelectAllPDF').onclick=()=>{
+   if(!selectingPDF||pdfBusy)return;
+   const all=visiblePDFRows.every(row=>selectedPDFIds.has(row.id));
+   for(const row of visiblePDFRows){if(all)selectedPDFIds.delete(row.id);else selectedPDFIds.add(row.id)}
+   showTeam();
+ };
+ $('teamSaveSelectedPDF').onclick=async()=>{
+   if(!selectingPDF||pdfBusy||!selectedPDFIds.size||!cloud.profile?.active)return;
+   const ids=[...selectedPDFIds],account=cloud.user?.id;
+   pdfBusy=true;showTeam();
+   const button=$('teamSaveSelectedPDF');button.textContent='Loading invoices…';
+   try{
+     if(!(await leaveInvoice()))throw Error('Save or retain the current invoice before exporting.');
+     const invoices=[];
+     for(const id of ids){
+       if(cloud.user?.id!==account||!cloud.profile?.active)throw Error('Your sign-in changed. Please select invoices again.');
+       const row=await cloud.getInvoice(id);
+       if(row.id!==id||(!isAdmin()&&row.created_by!==account))throw Error('Invoice access changed. Please select invoices again.');
+       invoices.push(row);
+     }
+     if(cloud.user?.id!==account||!cloud.profile?.active)throw Error('Your sign-in changed.');
+     invoices.sort(cloud.compareInvoiceDates);
+     const result=await window.SteelRockInvoiceExport.saveSelectedPDF(invoices.map(row=>cloud.normalize(row)),(i,n)=>button.textContent='Preparing '+i+' / '+n+'…');
+     selectingPDF=false;selectedPDFIds.clear();
+     toast(result.count+' invoices exported · '+result.pages+' PDF pages');
+   }catch(error){toast('Could not save selected PDF: '+error.message)}
+   finally{pdfBusy=false;showTeam()}
+ };
+ window.SteelRockCancelSelection=()=>{selectingTicket=false;selectedTicketId=null;if(!pdfBusy){selectingPDF=false;selectedPDFIds.clear()}if(cloud.profile)showTeam()};
  $('teamRefresh').onclick=refresh;
  $('teamSearch').oninput=()=>{selectedTicketId=null;showTeam()};
  $('teamUpload').onclick=async()=>{
@@ -610,7 +665,7 @@
    if(!(await flushSave(false))&&!confirm('Current invoice is saved locally only. Sign out anyway?'))return;
    if(db.invoices.some(i=>i.cloudSyncPending)&&!confirm('Some invoice changes have not uploaded. Sign out anyway?'))return;
    await cloud.signOut();
-   teamRows=[];linkedEmployees=[];selectedEmployee=null;selectingTicket=false;selectedTicketId=null;
+   teamRows=[];linkedEmployees=[];selectedEmployee=null;selectingTicket=false;selectedTicketId=null;selectingPDF=false;selectedPDFIds.clear();
    list.replaceChildren();$('teamEmployeeBubbles').replaceChildren();
    $('teamDateOrder').textContent='Sorted by invoice date · newest first';
    $('teamEmployeesSummary').textContent='Select an employee to see their invoices.';
