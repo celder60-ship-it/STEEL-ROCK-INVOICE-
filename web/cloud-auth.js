@@ -121,6 +121,12 @@
     if(Number.isFinite(aNum)&&Number.isFinite(bNum)&&aNum!==bNum)return aNum-bNum;
     return String(a?.id||'').localeCompare(String(b?.id||''));
   }
+  async function latestOwnTicketNumber(){
+    requireProfile();
+    const id=q(session.user.id);
+    const rows=await request('/rest/v1/steel_rock_invoices?select=invoice_number&created_by=eq.'+id+'&order=updated_at.desc,id.desc&limit=1');
+    return String(rows?.[0]?.invoice_number??'').trim();
+  }
   async function listInvoices(){
     requireProfile();
     const result=[];
@@ -173,7 +179,7 @@
     return inv;
   }
   window.SteelRockCloud={
-    configured,getToken,signInWithEmployeeId,normalizeEmployeeId,signOut,restore,listInvoices,listEmployees,compareInvoiceDates,getInvoice,saveInvoice,deleteInvoice,normalize,
+    configured,getToken,signInWithEmployeeId,normalizeEmployeeId,signOut,restore,listInvoices,latestOwnTicketNumber,listEmployees,compareInvoiceDates,getInvoice,saveInvoice,deleteInvoice,normalize,
     onChange(fn){listeners.push(fn)},get profile(){return profile},get user(){return session?.user||null}
   };
 })();
