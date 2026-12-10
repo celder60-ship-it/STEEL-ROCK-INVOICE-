@@ -50,11 +50,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 <main>
 <h1>Employee login codes.</h1>
 <p class="intro">Generate individual Employee IDs and secure access codes, then copy a ready-to-send message containing the Steel Rock invoice app link. Employees do not need an email address or phone number.</p>
-<section class="card" id="adminEntry"><h2>Administrator sign in</h2>
-<p class="note">Enter the private administrator code. Do not share this code with employees. Only generated employee credentials should be sent to staff.</p>
-<form id="unlockForm"><label for="managerCode">Administrator code</label><input id="managerCode" type="password" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
-<div class="stack"><button class="primary" type="submit">Unlock employee generator</button></div></form>
-</section>
+<section class="card" id="adminEntry"><h2>Cody Elder — Administrator</h2><p class="note">Use your regular Steel Rock Employee ID and access code on the invoice app. No separate administrator code is required.</p><a class="action" href="../">Go to invoice app sign in</a></section>
 <p id="status" role="status"></p>
 <section id="adminArea" hidden>
 <section class="card" id="invoiceOverview" aria-labelledby="invoiceOverviewTitle">
@@ -89,15 +85,10 @@ button:disabled{opacity:.55;cursor:not-allowed}
   <div id="employeeList" class="employee-grid"></div>
   <p id="employeeEmpty" class="note"></p>
 </div>
-<div class="card"><h2>Administrator security</h2>
-<p class="note">Change the administrator code if it has been shared. The old code stops working immediately. Save the new code privately.</p>
-<button id="rotate" type="button">Generate new administrator code</button>
-<div id="rotatedResult" hidden><div class="credential"><small>New administrator code (copy now)</small><strong id="rotatedCode"></strong></div>
-<button id="copyAdmin" type="button" class="primary">Copy new administrator code</button>
-<button id="hideAdmin" type="button">Hide code</button></div>
-</div>
+<div class="card"><h2>Administrator account</h2><p class="note">Only Cody Elder's existing account can generate or manage employee codes.</p><button id="adminSignOut" type="button">Sign out</button></div>
 </section>
 </main>
 <script src="../cloud-config.js"></script>
-<script src="./admin.js"></script>
+<script src="../cloud-auth.js?v=21"></script>
+<script src="./admin.js?v=2"></script>
 </body></html>
