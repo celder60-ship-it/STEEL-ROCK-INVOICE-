@@ -230,7 +230,15 @@
      who.textContent='Employee: '+(row.employee_name||'Unassigned')+
        (row.created_by===cloud.user?.id?' · Yours':isAdmin()?' · Edit as administrator':' · View only');
      b.append(title,info,who);
-     b.onclick=()=>openTeam(row).catch(error=>{tell('Could not open invoice: '+error.message);toast('Could not open invoice: '+error.message);});list.append(b);
+     b.onclick=()=>openTeam(row).catch(error=>{tell('Could not open invoice: '+error.message);toast('Could not open invoice: '+error.message);});
+     const entry=document.createElement('div');entry.className='saved-ticket-entry';entry.append(b);
+     if(row.created_by===cloud.user?.id){
+       const remove=document.createElement('button');remove.type='button';remove.className='ticket-delete';
+       remove.textContent='Delete invoice';remove.setAttribute('aria-label','Delete invoice '+row.invoice_number);
+       remove.onclick=()=>deleteSavedTicket(row);
+       entry.append(remove);
+     }
+     list.append(entry);
    }
  }
  let openRequest=0;
@@ -329,7 +337,7 @@
    }catch(error){$('menuInvoiceCount').textContent='Invoice count unavailable';tell('Could not refresh shared invoices: '+error.message);console.error(error)}
  }
  const oldSave=$('save').onclick;
- let savePromise=null,autoTimer=null,lastLocalSaveOk=true,blockedFingerprint=null;
+ let savePromise=null,autoTimer=null,lastLocalSaveOk=true,blockedFingerprint=null,deletingTicket=false;
  const meaningful=inv=>Boolean(inv?.cloudId||['customer','address','contact','location','po','notes'].some(k=>String(inv?.[k]??'').trim())||inv?.rows?.some(r=>r&&!isFuelRow(r)&&['qty','description','price','unit'].some(k=>String(r[k]??'').trim())));
  const fingerprint=inv=>{
    if(!inv)return '';
@@ -340,7 +348,7 @@
  const ownLocal=inv=>inv.cloudId?canEdit(inv):(!inv.autoSaveOwnerId||inv.autoSaveOwnerId===cloud.user?.id)&&(!inv.employeeName||String(inv.employeeName).trim().toLowerCase()===String(cloud.profile?.display_name||'').trim().toLowerCase());
  const savedVersion=inv=>db.invoices.find(i=>i.id===inv.id||(inv.cloudId&&i.cloudId===inv.cloudId));
  function needsSave(inv=current){
-   if(!cloud.profile||!ownLocal(inv)||!meaningful(inv)||!String(inv.number||'').trim())return false;
+   if(deletingTicket||!cloud.profile||!ownLocal(inv)||!meaningful(inv)||!String(inv.number||'').trim())return false;
    const previous=savedVersion(inv)|| (inv.cloudId?(()=>{const row=teamRows.find(r=>r.id===inv.cloudId);return row?cloud.normalize(row):null})():null);
    return Boolean(inv.cloudSyncPending||previous?.cloudSyncPending||!previous?.cloudId||fingerprint(inv)!==fingerprint(previous));
  }
@@ -458,18 +466,54 @@
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){window.SteelRockAutoSave.stash();void flushSave(false)}});
  window.addEventListener('pagehide',()=>window.SteelRockAutoSave.stash());
  const oldDelete=$('delete').onclick;
- $('delete').onclick=async()=>{
-   clearTimeout(autoTimer);if(savePromise)await savePromise;
-   if(!current.cloudId){oldDelete();return}
-   if(!mine(current)){toast('You can only delete your own invoices.');return}
-   if(!confirm('Delete this invoice for everyone on the team? This cannot be undone.'))return;
+ async function deleteSavedTicket(row){
+   if(deletingTicket||!cloud.profile||row.created_by!==cloud.user?.id){toast('You can only delete your own invoices.');return false}
+   if(!confirm('Permanently delete invoice '+row.invoice_number+'? This removes the shared invoice and its local copies. This cannot be undone.'))return false;
+   deletingTicket=true;clearTimeout(autoTimer);
    try{
-     await cloud.deleteInvoice(current.cloudId,current.cloudVersion);
-     teamRows=teamRows.filter(r=>r.id!==current.cloudId);
-     db.invoices=db.invoices.filter(i=>i.id!==current.id&&i.cloudId!==current.cloudId);
-     current=fresh();current.employeeName=cloud.profile.display_name;
-     render();persist();showTeam();toast('Shared invoice deleted.');
-   }catch(error){tell('Could not delete invoice: '+error.message);toast('Delete failed; invoice not removed.')}
+     if(savePromise)await savePromise;
+     const latest=teamRows.find(r=>r.id===row.id)||row;
+     await cloud.deleteInvoice(row.id,latest.version);
+     teamRows=teamRows.filter(r=>r.id!==row.id);
+     const matches=inv=>inv.cloudId===row.id||Boolean(row.data?.id&&inv.id===row.data.id&&(!inv.cloudId||inv.cloudId===row.id)&&ownLocal(inv));
+     db.invoices=db.invoices.filter(i=>!matches(i));
+     if(matches(current)){current=fresh();current.employeeName=cloud.profile.display_name;blockedFingerprint=null;render();}
+     persist();savedList();showTeam();toast('Invoice '+row.invoice_number+' deleted.');
+     return true;
+   }catch(error){tell('Could not delete invoice: '+error.message);toast('Delete failed; invoice not removed. '+error.message);return false}
+   finally{deletingTicket=false;window.SteelRockAutoSave.changed()}
+ }
+ window.SteelRockDeleteLocal=async id=>{
+   if(deletingTicket||!cloud.profile)return;
+   let inv=db.invoices.find(i=>i.id===id);
+   if(!inv||!ownLocal(inv)){toast('You can only delete your own invoices.');return}
+   if(inv.cloudId){
+     const row=teamRows.find(r=>r.id===inv.cloudId);
+     if(!row){toast('Refresh shared invoices before deleting this ticket.');return}
+     return deleteSavedTicket(row);
+   }
+   if(!confirm('Permanently delete local invoice '+inv.number+'? Unsynced changes will be lost.'))return;
+   deletingTicket=true;clearTimeout(autoTimer);
+   try{
+     if(savePromise)await savePromise;
+     inv=db.invoices.find(i=>i.id===id);
+     if(inv?.cloudId){toast('This ticket was just saved online. Use Delete invoice in the shared list.');return}
+     db.invoices=db.invoices.filter(i=>i.id!==id);
+     if(current.id===id){current=fresh();current.employeeName=cloud.profile.display_name;blockedFingerprint=null;render()}
+     persist();savedList();showTeam();toast('Local invoice deleted.');
+   }finally{deletingTicket=false;window.SteelRockAutoSave.changed()}
+ };
+ $('delete').onclick=async()=>{
+   if(!current.cloudId){
+     if(!cloud.profile){oldDelete();return}
+     if(db.invoices.some(i=>i.id===current.id)){await window.SteelRockDeleteLocal(current.id);return}
+     clearTimeout(autoTimer);
+     if(savePromise)await savePromise;
+     if(current.cloudId){$('delete').click();return}
+     oldDelete();return;
+   }
+   if(!mine(current)){toast('You can only delete your own invoices.');return}
+   return deleteSavedTicket({id:current.cloudId,created_by:current.cloudOwnerId,invoice_number:current.number,version:current.cloudVersion,data:{id:current.id}});
  };
  const oldNew=$('new').onclick;
  $('new').onclick=async()=>{
