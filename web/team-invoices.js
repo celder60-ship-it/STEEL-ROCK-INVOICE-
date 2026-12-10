@@ -271,7 +271,7 @@
      if(cached.number===row.invoice_number&&Number(cached.cloudVersion)===Number(row.version))continue;
      if(Number(cached.cloudVersion)>Number(row.version))continue;
      const pristineOpen=current.cloudId===row.id&&!current.cloudSyncPending&&
-       JSON.stringify(current)===JSON.stringify(cached);
+       fingerprint(current)===fingerprint(cached);
      const updated=cloud.normalize(row);
      updated.id=cached.id;
      db.invoices[i]=updated;
@@ -285,7 +285,7 @@
      const n=Number(row.invoice_number);
      return Number.isSafeInteger(n)&&n>=0?Math.max(max,n):max;
    },0);
-   if(maxSharedNumber>Number(db.lastTeamInvoiceNumber||0)){
+   if(isAdmin()?maxSharedNumber!==Number(db.lastTeamInvoiceNumber||0):maxSharedNumber>Number(db.lastTeamInvoiceNumber||0)){
      db.lastTeamInvoiceNumber=maxSharedNumber;
      changed=true;
    }
