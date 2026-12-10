@@ -9,6 +9,7 @@
  const $=id=>document.getElementById(id);
  const status=$('teamStatus'),list=$('teamList');
  let teamRows=[],linkedEmployees=[],selectedEmployee=null,busy=false;
+ let selectingTicket=false,selectedTicketId=null;
  const mine=inv=>Boolean(cloud.profile&&cloud.user?.id&&inv.cloudOwnerId===cloud.user.id);
  const isAdmin=()=>cloud.profile?.active===true&&cloud.profile.role==='employer';
  const canEdit=inv=>mine(inv)||isAdmin();
@@ -115,6 +116,7 @@
      button.append(avatar,label,amount);
      button.onclick=()=>{
        selectedEmployee=userId;
+       selectingTicket=false;selectedTicketId=null;
        $('teamSearch').value='';
        showTeam();
      };
@@ -196,6 +198,18 @@
      (isAdmin()?'Team invoiced amounts are before GST, not payment received or take-home earnings. Unsaved drafts excluded.':'Your saved invoice counts. Financial summaries are administrator-only.'));
  }
  window.SteelRockDashboard={refresh:updateDashboard};
+ function syncTicketSelection(visible){
+   const selectable=visible.filter(row=>row.created_by===cloud.user?.id);
+   if(!selectable.some(row=>row.id===selectedTicketId))selectedTicketId=null;
+   if(!selectable.length){selectingTicket=false;selectedTicketId=null}
+   const selected=selectable.find(row=>row.id===selectedTicketId);
+   $('teamSelectInvoice').hidden=!selectable.length;
+   $('teamSelectInvoice').textContent=selectingTicket?'Cancel selection':'Select invoice';
+   $('teamDeleteSelected').hidden=!selectingTicket;
+   $('teamDeleteSelected').disabled=!selected||deletingTicket;
+   $('teamSelectedLabel').hidden=!selectingTicket;
+   $('teamSelectedLabel').textContent=selected?'Selected: Invoice '+selected.invoice_number:'Tap one invoice to select it.';
+ }
  function showTeam(){
    renderEmployeeBubbles();
    updateMenuInvoiceCount();
@@ -205,6 +219,7 @@
    const scoped=selectedEmployee===null?teamRows:teamRows.filter(row=>row.created_by===selectedEmployee);
    const visible=scoped.filter(row=>[row.employee_name,row.invoice_number,row.data?.customer,row.data?.date,row.data?.location]
      .some(v=>String(v||'').toLowerCase().includes(query))).sort((a,b)=>cloud.compareInvoiceDates(b,a));
+   syncTicketSelection(visible);
    $('teamCount').textContent=scoped.length+' invoice'+(scoped.length===1?'':'s')+
      (selectedEmployee===null?' from all employees':' for selected employee')+
      ' · '+visible.length+' shown';
@@ -230,15 +245,19 @@
      who.textContent='Employee: '+(row.employee_name||'Unassigned')+
        (row.created_by===cloud.user?.id?' · Yours':isAdmin()?' · Edit as administrator':' · View only');
      b.append(title,info,who);
-     b.onclick=()=>openTeam(row).catch(error=>{tell('Could not open invoice: '+error.message);toast('Could not open invoice: '+error.message);});
-     const entry=document.createElement('div');entry.className='saved-ticket-entry';entry.append(b);
-     if(row.created_by===cloud.user?.id){
-       const remove=document.createElement('button');remove.type='button';remove.className='ticket-delete';
-       remove.textContent='Delete invoice';remove.setAttribute('aria-label','Delete invoice '+row.invoice_number);
-       remove.onclick=()=>deleteSavedTicket(row);
-       entry.append(remove);
-     }
-     list.append(entry);
+     if(selectingTicket){
+       const eligible=row.created_by===cloud.user?.id;
+       b.disabled=!eligible;
+       b.setAttribute('aria-pressed',String(row.id===selectedTicketId));
+       b.classList.toggle('ticket-selected',row.id===selectedTicketId);
+       if(eligible){
+         const mark=document.createElement('span');mark.className='ticket-selection-mark';
+         mark.textContent=row.id===selectedTicketId?'● Selected':'○ Select';
+         b.prepend(mark);
+       }
+       b.onclick=()=>{if(!eligible||deletingTicket)return;selectedTicketId=row.id;showTeam()};
+     }else b.onclick=()=>openTeam(row).catch(error=>{tell('Could not open invoice: '+error.message);toast('Could not open invoice: '+error.message);});
+     list.append(b);
    }
  }
  let openRequest=0;
@@ -429,6 +448,7 @@
    }finally{button.textContent='Save invoice';lockEditor()}
  }
  async function flushSave(manual=false){
+   if(deletingTicket)return false;
    clearTimeout(autoTimer);
    if(savePromise){const ok=await savePromise;if(!ok)return false;manual=false}
    for(let attempt=0;attempt<3;attempt++){
@@ -500,7 +520,7 @@
      if(inv?.cloudId){toast('This ticket was just saved online. Use Delete invoice in the shared list.');return}
      db.invoices=db.invoices.filter(i=>i.id!==id);
      if(current.id===id){current=fresh();current.employeeName=cloud.profile.display_name;blockedFingerprint=null;render()}
-     persist();savedList();showTeam();toast('Local invoice deleted.');
+     persist();savedList();showTeam();toast('Local invoice deleted.');return true;
    }finally{deletingTicket=false;window.SteelRockAutoSave.changed()}
  };
  $('delete').onclick=async()=>{
@@ -550,8 +570,22 @@
        'Invalid employee ID or access code.':error.message));
    }finally{button.disabled=false;busy=false}
  };
+ $('teamSelectInvoice').onclick=()=>{
+   if(deletingTicket)return;
+   selectingTicket=!selectingTicket;selectedTicketId=null;showTeam();
+ };
+ $('teamDeleteSelected').onclick=async()=>{
+   if(!selectingTicket||deletingTicket||!selectedTicketId)return;
+   const row=teamRows.find(r=>r.id===selectedTicketId&&r.created_by===cloud.user?.id);
+   if(!row)return;
+   $('teamDeleteSelected').disabled=true;
+   const ok=await deleteSavedTicket(row);
+   if(ok){selectingTicket=false;selectedTicketId=null}
+   showTeam();
+ };
+ window.SteelRockCancelSelection=()=>{selectingTicket=false;selectedTicketId=null;if(cloud.profile)showTeam()};
  $('teamRefresh').onclick=refresh;
- $('teamSearch').oninput=showTeam;
+ $('teamSearch').oninput=()=>{selectedTicketId=null;showTeam()};
  $('teamUpload').onclick=async()=>{
    if(!cloud.profile)return;
    const records=db.invoices.filter(i=>!i.cloudId||i.cloudSyncPending).filter(ownLocal);
@@ -576,7 +610,7 @@
    if(!(await flushSave(false))&&!confirm('Current invoice is saved locally only. Sign out anyway?'))return;
    if(db.invoices.some(i=>i.cloudSyncPending)&&!confirm('Some invoice changes have not uploaded. Sign out anyway?'))return;
    await cloud.signOut();
-   teamRows=[];linkedEmployees=[];selectedEmployee=null;
+   teamRows=[];linkedEmployees=[];selectedEmployee=null;selectingTicket=false;selectedTicketId=null;
    list.replaceChildren();$('teamEmployeeBubbles').replaceChildren();
    $('teamDateOrder').textContent='Sorted by invoice date · newest first';
    $('teamEmployeesSummary').textContent='Select an employee to see their invoices.';
