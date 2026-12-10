@@ -29,7 +29,7 @@
  window.steelRockTeamReadOnly=lockEditor;
  function setup(){
    const active=Boolean(cloud.profile);
-   if(active&&!isAdmin()&&current.cloudId&&!mine(current)){current=fresh();current.employeeName=cloud.profile.display_name;render();persist()}
+   if(active&&!isAdmin()&&((current.cloudId&&!mine(current))||(!current.cloudId&&current.autoSaveOwnerId&&current.autoSaveOwnerId!==cloud.user?.id))){current=fresh();current.employeeName=cloud.profile.display_name;render();persist()}
    $('teamLogin').hidden=active;
    $('teamAccount').hidden=!active;
    if(active){
@@ -239,7 +239,7 @@
    if(current.cloudId!==row.id&&!(await flushSave(false)))return;
    if(request!==openRequest)return;
    const pending=db.invoices.find(inv=>inv.cloudId===row.id&&inv.cloudSyncPending);
-   if(pending&&!confirm('You have unsent local changes to this invoice. Open the shared version instead?'))return;
+   if(pending){current=structuredClone(pending);window.SteelRockUI?.workspace();render();persist();toast('Opened local changes — cloud upload pending.');return;}
    const currentSaved=db.invoices.find(inv=>current.cloudId?inv.cloudId===current.cloudId:inv.id===current.id)||teamRows.find(r=>r.id===current.cloudId);
    const baseline=currentSaved?.data?cloud.normalize(currentSaved):currentSaved;
    const hasWork=Boolean(current.customer||current.date||current.location||current.notes||current.rows?.some(r=>!r.formula&&[r.qty,r.description,r.price,r.unit].some(v=>String(v??'').trim())));
@@ -343,7 +343,7 @@
  const savedVersion=inv=>db.invoices.find(i=>i.id===inv.id||(inv.cloudId&&i.cloudId===inv.cloudId));
  function needsSave(inv=current){
    if(!cloud.profile||!ownLocal(inv)||!meaningful(inv)||!String(inv.number||'').trim())return false;
-   const previous=savedVersion(inv);
+   const previous=savedVersion(inv)|| (inv.cloudId?(()=>{const row=teamRows.find(r=>r.id===inv.cloudId);return row?cloud.normalize(row):null})():null);
    return Boolean(inv.cloudSyncPending||previous?.cloudSyncPending||!previous?.cloudId||fingerprint(inv)!==fingerprint(previous));
  }
  function stash(inv){
@@ -399,7 +399,7 @@
      if(manual)toast('Invoice saved successfully for '+row.employee_name);
      return true;
    }catch(error){
-     console.error(error);
+     clearTimeout(autoTimer);console.error(error);
      const message='Not saved online: '+(error?.message||'Unknown error')+'. Local copy retained; upload pending.';
      tell(message);editorStatus.textContent=message;toast(message);
      try{savedList()}catch(e){console.error(e)}
@@ -470,7 +470,7 @@
      await cloud.signInWithEmployeeId($('teamEmployeeId').value,$('teamAccessCode').value);
      $('teamAccessCode').value='';
      setup();
-     await refresh();
+     await refresh();window.SteelRockAutoSave.changed();
      toast('Signed in to Steel Rock team invoices.');
    }catch(error){
      tell('Sign-in failed: '+(error.message.includes('Invalid login credentials')?
