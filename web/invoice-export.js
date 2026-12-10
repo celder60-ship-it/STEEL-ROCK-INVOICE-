@@ -49,7 +49,7 @@
     if(img.complete)return Promise.resolve(img.naturalWidth>0);
     return new Promise(resolve=>{img.addEventListener('load',()=>resolve(true),{once:true});img.addEventListener('error',()=>resolve(false),{once:true})});
   }
-  async function renderInvoice(inv){
+  async function renderInvoice(inv,pageRows=null,pageNumber=1,pageCount=1){
     const canvas=document.createElement('canvas');
     canvas.width=2550;canvas.height=3300;
     const ctx=canvas.getContext('2d',{alpha:false});
@@ -98,7 +98,7 @@
     }
 
     const tableY=305,headH=23,footerY=690,bodyY=tableY+headH;
-    const rows=inv.rows||[];
+    const rows=pageRows||inv.rows||[];
     const colWidths=[.10,.46,.16,.10,.18].map(x=>x*width);
     const colX=[left];for(let i=0;i<colWidths.length;i++)colX.push(colX[i]+colWidths[i]);
     const available=footerY-bodyY-12;
@@ -106,7 +106,7 @@
     function measureRows(size){
       font(ctx,size);
       return rows.map(r=>{
-        const lines=Math.max(wrap(ctx,r.description,colWidths[1]-10).length,wrap(ctx,r.unit,colWidths[3]-8).length,wrap(ctx,r.qty,colWidths[0]-8).length,wrap(ctx,r.price,colWidths[2]-8).length);
+        const lines=Math.max(wrap(ctx,r.description,colWidths[1]-8).length,wrap(ctx,r.unit,colWidths[3]-8).length,wrap(ctx,r.qty,colWidths[0]-8).length,wrap(ctx,r.price,colWidths[2]-8).length,wrap(ctx,r._amount??(r.qty!==''&&r.price!==''?fmt(lineCents(inv,inv.rows.indexOf(r))/100):''),colWidths[4]-8).length);
         return Math.max(16,lines*(size*1.13)+6);
       });
     }
@@ -128,7 +128,7 @@
     let y=bodyY;
     rows.forEach((r,i)=>{
       const h=heights[i];
-      const values=[r.qty,r.description,r.price,r.unit,r.qty!==''&&r.price!==''?fmt(lineCents(inv,i)/100):''];
+      const values=[r.qty,r.description,r.price,r.unit,r._amount??(r.qty!==''&&r.price!==''?fmt(lineCents(inv,inv.rows.indexOf(r))/100):'')];
       for(let c=0;c<5;c++){
         border(ctx,colX[c],y,colWidths[c],h);
         fit(ctx,values[c],colX[c]+4,y+3,colWidths[c]-8,h-5,rowSize,false,c===4||c===2?'right':c===0?'center':'left',7);
@@ -136,6 +136,7 @@
       y+=h;
     });
     if(!rows.length){border(ctx,left,bodyY,width,20)}
+    if(pageNumber<pageCount){label(ctx,'Continued on next page · Page '+pageNumber+' of '+pageCount,right,730,10,true,'right');return canvas;}
     const noteW=width*.63-8,totX=left+noteW+8,totW=right-totX,footH=69;
     border(ctx,left,footerY,noteW,footH);label(ctx,'NOTES / PAYMENT INSTRUCTIONS',left+6,footerY+6,8,true);
     fit(ctx,inv.notes,left+6,footerY+19,noteW-12,footH-24,10);
@@ -145,30 +146,69 @@
       if(i===2){ctx.fillStyle='#171717';ctx.fillRect(totX,yy,totW,23);ctx.fillStyle='#fff';font(ctx,10,true);ctx.textBaseline='middle';ctx.textAlign='left';ctx.fillText(name,totX+6,yy+11.5);ctx.textAlign='right';ctx.fillText(value,right-6,yy+11.5);ctx.textAlign='left'}
       else{border(ctx,totX,yy,totW,23);label(ctx,name,totX+6,yy+7,8,true);fit(ctx,value,totX+100,yy+6,totW-106,17,10,true,'right')}
     });
-    label(ctx,'Steel Rock Energy Services Ltd.  |  Invoice '+textValue(inv.number),right,770,7,false,'right');
+    label(ctx,'Steel Rock Energy Services Ltd.  |  Invoice '+textValue(inv.number)+(pageCount>1?' · Page '+pageNumber+' of '+pageCount:''),right,770,7,false,'right');
     return canvas;
   }
 
   // A standard PDF 1.4 document with a single 612 × 792-point page and embedded
   // high-resolution JPEG of the very same sheet. Byte offsets are calculated
   // from the binary stream, so the xref remains valid for any image contents.
-  async function createPDF(canvas){
-    const jpeg=new Uint8Array(await (await canvasBlob(canvas,'image/jpeg',.96)).arrayBuffer());
+  async function renderPages(inv){
+    try{return [await renderInvoice(inv)]}catch(e){
+      if(!/Too many invoice lines/.test(e.message))throw e;
+    }
+    const rows=(inv.rows||[]).map((r,i)=>({...r,_amount:r.qty!==''&&r.price!==''?fmt(lineCents(inv,i)/100):''}))
+      .filter(r=>[r.description,r.qty,r.price,r.unit,r._amount].some(v=>String(v??'').trim()));
+    const measure=document.createElement('canvas').getContext('2d');font(measure,9.5);
+    const colWidths=[.10,.46,.16,.10,.18].map(x=>x*width),maxHeight=350;
+    const parts=[];
+    for(const r of rows){
+      const lines=wrap(measure,r.description,colWidths[1]-8);
+      for(let i=0;i<Math.max(1,lines.length);i+=22){
+        const first=i===0;
+        parts.push({...r,description:lines.slice(i,i+22).join('\n'),qty:first?r.qty:'',price:first?r.price:'',unit:first?r.unit:'',_amount:first?r._amount:''});
+      }
+    }
+    const groups=[];let group=[],used=0;
+    for(const r of parts){
+      const lines=Math.max(...[r.qty,r.description,r.price,r.unit,r._amount].map((v,i)=>wrap(measure,v,colWidths[i]-8).length));
+      const h=Math.max(16,lines*9.5*1.13+6);
+      if(group.length&&used+h>maxHeight){groups.push(group);group=[];used=0}
+      group.push(r);used+=h;
+    }
+    if(group.length||!groups.length)groups.push(group);
+    const canvases=[];
+    for(let i=0;i<groups.length;i++)canvases.push(await renderInvoice(inv,groups[i],i+1,groups.length));
+    return canvases;
+  }
+  async function createPDF(canvases){
     const encoder=new TextEncoder(),parts=[],offsets=[0];let n=0;
     function add(v){const b=typeof v==='string'?encoder.encode(v):v;parts.push(b);n+=b.length}
     function obj(id,data){offsets[id]=n;add(id+' 0 obj\n');add(data);add('\nendobj\n')}
     add('%PDF-1.4\n');
     obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
-    obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
-    obj(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
-    offsets[4]=n;add('4 0 obj\n<< /Type /XObject /Subtype /Image /Width '+canvas.width+' /Height '+canvas.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpeg.length+' >>\nstream\n');add(jpeg);add('\nendstream\nendobj\n');
-    const stream='q\n612 0 0 792 0 0 cm\n/Im0 Do\nQ\n';
-    obj(5,'<< /Length '+encoder.encode(stream).length+' >>\nstream\n'+stream+'endstream');
-    const xref=n;
-    add('xref\n0 6\n0000000000 65535 f \n');
-    for(let i=1;i<=5;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \n');
-    add('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
+    obj(2,'<< /Type /Pages /Kids ['+canvases.map((_,i)=>(3+i*3)+' 0 R').join(' ')+'] /Count '+canvases.length+' >>');
+    for(let i=0;i<canvases.length;i++){
+      const canvas=canvases[i],id=3+i*3,jpeg=new Uint8Array(await (await canvasBlob(canvas,'image/jpeg',.96)).arrayBuffer());
+      obj(id,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im0 '+(id+1)+' 0 R >> >> /Contents '+(id+2)+' 0 R >>');
+      offsets[id+1]=n;add((id+1)+' 0 obj\n<< /Type /XObject /Subtype /Image /Width '+canvas.width+' /Height '+canvas.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpeg.length+' >>\nstream\n');add(jpeg);add('\nendstream\nendobj\n');
+      const stream='q\n612 0 0 792 0 0 cm\n/Im0 Do\nQ\n';
+      obj(id+2,'<< /Length '+encoder.encode(stream).length+' >>\nstream\n'+stream+'endstream');
+    }
+    const count=3+canvases.length*3,xref=n;
+    add('xref\n0 '+count+'\n0000000000 65535 f \n');
+    for(let i=1;i<count;i++)add(String(offsets[i]).padStart(10,'0')+' 00000 n \n');
+    add('trailer\n<< /Size '+count+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
     return new Blob(parts,{type:'application/pdf'});
+  }
+  async function createPNG(canvases){
+    if(canvases.length===1)return canvasBlob(canvases[0],'image/png');
+    const combined=document.createElement('canvas');
+    const scale=Math.min(1,Math.sqrt(16000000/(2550*3300*canvases.length)),16000/(3300*canvases.length));
+    combined.width=Math.floor(2550*scale);const pageHeight=Math.floor(3300*scale);combined.height=pageHeight*canvases.length;
+    const ctx=combined.getContext('2d');if(!ctx)throw Error('Use PDF for this long invoice.');
+    canvases.forEach((c,i)=>ctx.drawImage(c,0,i*pageHeight,combined.width,pageHeight));
+    return canvasBlob(combined,'image/png');
   }
   function toBase64(blob){
     return new Promise((resolve,reject)=>{
@@ -299,8 +339,8 @@
       calc();
       const snapshot=JSON.parse(JSON.stringify(current));
       const filename='Invoice-'+(String(snapshot.number||'draft').replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,80)||'draft')+'.'+format;
-      const canvas=await renderInvoice(snapshot);
-      const blob=format==='pdf'?await createPDF(canvas):await canvasBlob(canvas,'image/png');
+      const canvases=await renderPages(snapshot);
+      const blob=format==='pdf'?await createPDF(canvases):await createPNG(canvases);
       await saveFile(blob,filename);
     }catch(e){console.error(e);alert(e?.message||'Unable to export this invoice. Please try again.')}
     finally{exporting=false;buttons.forEach(b=>b.disabled=false)}
