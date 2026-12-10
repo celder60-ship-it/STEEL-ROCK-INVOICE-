@@ -1,4 +1,4 @@
-// Steel Rock staff management: only Cody's verified Auth UUID and active employer role may manage accounts.
+// Steel Rock staff management: only Cody and Jamie's verified Auth UUIDs and active employer roles may manage accounts.
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 
 const projectUrl=Deno.env.get("SUPABASE_URL")||"";
@@ -31,13 +31,13 @@ function corsHeaders(origin){
     "Content-Type":"application/json","Cache-Control":"no-store"};
 }
 function respond(data,status,origin){return new Response(JSON.stringify(data),{status,headers:corsHeaders(origin)})}
-const administratorId="914a8111-f059-4940-a8bf-f3ab62da6a10";
+const administratorIds=new Set(["914a8111-f059-4940-a8bf-f3ab62da6a10","2a4cc67e-499e-4655-a036-727dca462e06"]);
 async function requireAdmin(req){
   const token=(req.headers.get("authorization")||"").match(/^Bearer (.+)$/i)?.[1];
   if(!token)return false;
   const {data,error}=await admin.auth.getUser(token);
-  if(error||data?.user?.id!==administratorId)return false;
-  const {data:profile,error:profileError}=await admin.from("invoice_profiles").select("role,active").eq("user_id",administratorId).single();
+  if(error||!administratorIds.has(data?.user?.id))return false;
+  const {data:profile,error:profileError}=await admin.from("invoice_profiles").select("role,active").eq("user_id",data.user.id).single();
   return !profileError&&profile?.active===true&&profile.role==="employer";
 }
 async function directory(){
@@ -45,7 +45,7 @@ async function directory(){
     .select("employee_id,display_name,enabled,created_at,updated_at,auth_user_id")
     .order("created_at",{ascending:true});
   if(error)throw error;
-  return (data||[]).map(({auth_user_id,...item})=>({...item,isAdministrator:auth_user_id===administratorId}));
+  return (data||[]).map(({auth_user_id,...item})=>({...item,isAdministrator:administratorIds.has(auth_user_id)}));
 }
 async function createStaff(name,enabled=true){
   const display=String(name||"").replace(/\s+/g," ").trim();
@@ -90,7 +90,7 @@ async function staffRecord(id){
 }
 async function setEnabled(id,enabled){
   const e=await staffRecord(id);
-  if(e.auth_user_id===administratorId)throw new Error("Administrator account cannot be disabled here.");
+  if(administratorIds.has(e.auth_user_id))throw new Error("Administrator account cannot be disabled here.");
   if(enabled){
     const a=await admin.from("steel_rock_employee_directory").update({enabled:true,updated_at:new Date().toISOString()}).eq("employee_id",id);
     if(a.error)throw a.error;
@@ -106,7 +106,7 @@ async function setEnabled(id,enabled){
 }
 async function resetPasscode(id){
   const staff=await staffRecord(id);
-  if(staff.auth_user_id===administratorId)throw new Error("Administrator access code cannot be reset here.");
+  if(administratorIds.has(staff.auth_user_id))throw new Error("Administrator access code cannot be reset here.");
   const code=generatePasscode();
   const {error}=await admin.auth.admin.updateUserById(staff.auth_user_id,{password:code});
   if(error)throw new Error("Could not reset employee code.");
@@ -183,7 +183,7 @@ Deno.serve(async req=>{
     const body=await req.json();
     if(!body||typeof body!=="object")return respond({error:"Invalid request."},400,origin);
     const action=String(body.action||"");
-    if(!(await requireAdmin(req)))return respond({error:"Only Cody Elder can administer employee accounts."},403,origin);
+    if(!(await requireAdmin(req)))return respond({error:"Only Cody Elder and Jamie Hilier can administer employee accounts."},403,origin);
     if(action==="self-register")return respond({error:"Employee self-registration is closed."},403,origin);
     if(action==="list")return respond({employees:await directory()},200,origin);
     if(action==="summary")return respond(await invoiceSummary(),200,origin);
