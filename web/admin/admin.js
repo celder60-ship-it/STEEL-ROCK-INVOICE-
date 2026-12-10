@@ -5,16 +5,17 @@
   const api=base+'/functions/v1/steel-rock-staff';
   const $=id=>document.getElementById(id);
   const appUrl='https://celder60-ship-it.github.io/STEEL-ROCK-INVOICE-/';
-  let adminCode='',recent=null;
+  let recent=null;const cloud=window.SteelRockCloud;
   function status(message,error=false){
     const p=$('status');p.textContent=message;p.className=error?'error':'good';
   }
   async function apiCall(action,args={}){
-    if(!adminCode)throw new Error('Enter your administrator code.');
+    if(cloud?.profile?.role!=='employer')throw new Error('Sign in as Cody Elder using your normal employee login.');
+    const token=await cloud.getToken();
     const res=await fetch(api,{
       method:'POST',mode:'cors',cache:'no-store',credentials:'omit',
-      headers:{'Content-Type':'application/json','apikey':config.publishableKey||''},
-      body:JSON.stringify({action,adminCode,...args})
+      headers:{'Content-Type':'application/json','apikey':config.publishableKey||'',Authorization:'Bearer '+token},
+      body:JSON.stringify({action,...args})
     });
     let data;try{data=await res.json()}catch{data={}}
     if(!res.ok)throw new Error(data.error||('Request failed (HTTP '+res.status+').'));
@@ -52,10 +53,10 @@
     $('employeeResult').hidden=true;
   }
   function lock(){
-    adminCode='';recent=null;
+    recent=null;
     $('adminEntry').hidden=false;$('adminArea').hidden=true;
     clearCredentials();
-    $('managerCode').value='';
+
   }
   function renderEmployees(list){
     const box=$('employeeList');box.replaceChildren();
@@ -91,7 +92,7 @@
           status(e.display_name+(next==='disable'?' disabled.':' enabled.'));
         }catch(err){status(err.message,true)}finally{toggle.disabled=false}
       };
-      tools.append(reset,toggle);card.append(name,id,active,tools);box.append(card);
+      if(e.isAdministrator){active.textContent='Administrator — Cody Elder';}else{tools.append(reset,toggle);}card.append(name,id,active,tools);box.append(card);
     }
   }
   const cad=cents=>new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(cents/100);
@@ -126,20 +127,14 @@
       $('invoiceSummaryNote').textContent='Unable to load company totals: '+err.message;
     }
   }
-  $('unlockForm').onsubmit=async event=>{
-    event.preventDefault();
-    const btn=$('unlockForm').querySelector('button');
-    btn.disabled=true;
-    adminCode=$('managerCode').value.trim().toUpperCase();
-    status('Checking administrator code…');
+  async function openAdmin(){
     try{
-      await refresh();
-      $('adminEntry').hidden=true;$('adminArea').hidden=false;
-      $('managerCode').value='';
-      status('Employee generator unlocked.');
-    }catch(err){lock();status('Unable to unlock: '+err.message,true)}
-    finally{btn.disabled=false}
-  };
+      const profile=await cloud.restore();
+      if(profile?.role!=='employer'){lock();status('Only Cody Elder can open this page. Sign in with your normal invoice app login.',true);return;}
+      await refresh();$('adminEntry').hidden=true;$('adminArea').hidden=false;
+      status('Signed in as Cody Elder — Administrator.');
+    }catch(err){lock();status(err.message,true)}
+  }
   $('createForm').onsubmit=async event=>{
     event.preventDefault();
     const button=$('createForm').querySelector('button');
@@ -163,25 +158,6 @@
   $('refresh').onclick=()=>refresh().then(()=>status('Employee accounts refreshed.')).catch(err=>status(err.message,true));
   $('refreshSummary').onclick=()=>refreshSummary()
     .catch(err=>{$('invoiceSummaryNote').textContent='Unable to load company totals: '+err.message;});
-  $('rotate').onclick=async()=>{
-    if(!confirm('Change the private administrator code? The previous administrator code will stop working immediately.'))return;
-    try{
-      const updated=await apiCall('rotate');
-      adminCode=updated.newAdminCode;
-      $('rotatedCode').textContent=adminCode;
-      $('rotatedResult').hidden=false;
-      status('Administrator code replaced. Save the new code securely.');
-    }catch(err){status(err.message,true)}
-  };
-  $('copyAdmin').onclick=async()=>{
-    try{await copy($('rotatedCode').textContent);status('New administrator code copied. Store it securely.')}
-    catch(err){status(err.message,true)}
-  };
-  $('hideAdmin').onclick=()=>{
-    $('rotatedCode').textContent='';$('rotatedResult').hidden=true;
-  };
-  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(base)){
-    $('unlockForm').querySelector('button').disabled=true;
-    status('The secure employee service is not connected.',true);
-  }
+  $('adminSignOut').onclick=async()=>{await cloud.signOut();location.href='../';};
+  openAdmin();
 })();
