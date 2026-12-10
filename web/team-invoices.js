@@ -29,6 +29,7 @@
  window.steelRockTeamReadOnly=lockEditor;
  function setup(){
    const active=Boolean(cloud.profile);
+   if(active&&!isAdmin()&&current.cloudId&&!mine(current)){current=fresh();current.employeeName=cloud.profile.display_name;render();persist()}
    $('teamLogin').hidden=active;
    $('teamAccount').hidden=!active;
    if(active){
@@ -56,6 +57,7 @@
  function employeesWithCounts(){
    const people=new Map();
    for(const e of linkedEmployees){
+     if(!isAdmin()&&e.auth_user_id!==cloud.user?.id)continue;
      if(typeof e.auth_user_id!=='string')continue;
      people.set(e.auth_user_id,{
        userId:e.auth_user_id,name:String(e.display_name||'Employee'),
@@ -118,7 +120,7 @@
      };
      area.append(button);
    }
-   bubble({userId:null,name:'All employees',count:total});
+   if(isAdmin())bubble({userId:null,name:'All employees',count:total});
    for(const person of people)bubble(person);
  }
  function workDateLabel(value){
@@ -172,21 +174,26 @@
      }
      return {cents,missing};
    };
-   const allMoney=moneySum(ownInvoices),monthMoney=moneySum(thisMonth);
+   const financial=document.querySelector('.dashboard-revenue');
+   if(financial)financial.hidden=!isAdmin();
+   const teamInvoices=[...teamRows.map(row=>row.data),...localOnly];
+   const teamMonth=teamInvoices.filter(invoice=>String(invoice?.date||'').slice(0,7)===currentMonth);
+   const allMoney=isAdmin()?moneySum(teamInvoices):{cents:0,missing:0};
+   const monthMoney=isAdmin()?moneySum(teamMonth):{cents:0,missing:0};
    const cad=cents=>new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(cents/100);
    const set=(id,value)=>{const el=$(id);if(el)el.textContent=String(value)};
    set('myInvoiceTotal',ownInvoices.length);
    set('mySharedTotal',ownShared.length);
    set('myMonthTotal',thisMonth.length);
-   set('myInvoicedTotal',allMoney.missing?'—':cad(allMoney.cents));
-   set('myMonthInvoiced',monthMoney.missing?'—':cad(monthMoney.cents));
+   set('myInvoicedTotal',!isAdmin()||allMoney.missing?'—':cad(allMoney.cents));
+   set('myMonthInvoiced',!isAdmin()||monthMoney.missing?'—':cad(monthMoney.cents));
    const warning=allMoney.missing?
      allMoney.missing+' invoice'+(allMoney.missing===1?'':'s')+' missing valid line items: amount totals unavailable.':
      '';
    set('dashboardStatus',(localOnly.length?
      localOnly.length+' local-only invoice'+(localOnly.length===1?'':'s')+' included. ':'')+
      warning+(warning?' ':'')+
-     'Invoiced amounts are before GST, not payment received or take-home earnings. Unsaved drafts excluded.');
+     (isAdmin()?'Team invoiced amounts are before GST, not payment received or take-home earnings. Unsaved drafts excluded.':'Your saved invoice counts. Financial summaries are administrator-only.'));
  }
  window.SteelRockDashboard={refresh:updateDashboard};
  function showTeam(){
