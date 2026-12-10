@@ -220,7 +220,7 @@
    if(!selectable.length){selectingTicket=false;selectedTicketId=null}
    const selected=selectable.find(row=>row.id===selectedTicketId);
    $('teamSelectInvoice').hidden=selectingPDF||!selectable.length;
-   $('teamSelectInvoice').textContent=selectingTicket?'Cancel selection':'Select invoice';
+   $('teamSelectInvoice').textContent=selectingTicket?'Cancel selection':'Delete invoice';
    $('teamDeleteSelected').hidden=!selectingTicket;
    $('teamDeleteSelected').disabled=!selected||deletingTicket;
    $('teamSelectedLabel').hidden=!selectingTicket;
