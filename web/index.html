@@ -321,7 +321,7 @@ body.theme-dark .template-controls select{color:#edf5f9;background:#182633;borde
 </details>
 <details id="menuSettings" class="menu-section"><summary>⚙ Settings</summary><form id="preferencesForm" class="menu-preferences">
   <label for="prefFuelPercent">Fuel surcharge (%)<input id="prefFuelPercent" type="number" inputmode="decimal" min="0" max="100" step="0.1" value="15" required></label>
-  <label for="prefHotelRate">Hotel fee per night (CAD)<input id="prefHotelRate" type="number" inputmode="decimal" min="0" max="100000" step="0.01" value="100" required></label>
+  <label for="prefHotelRate">Hotel fee per night (CAD), plus $50 subsistence<input id="prefHotelRate" type="number" inputmode="decimal" min="0" max="100000" step="0.01" value="150" required></label>
   <label for="prefAppearance">Appearance<select id="prefAppearance"><option value="light">Light mode</option><option value="dark">Dark mode</option></select></label>
   <p class="hint">Rates are defaults for new invoices on this device. Existing saved invoices keep their original amounts. The invoice print layout always stays light.</p>
   <button type="submit" class="primary" id="savePreferences">Save settings</button>
@@ -364,7 +364,7 @@ try{localStorage.removeItem('steel-rock-cloud-session-v1')}catch(e){}
 let db={business:{name:'STEEL ROCK ENERGY SERVICES LTD.',tax:'831554597RT0001',address:'3801-887 10th Street SW Calgary AB T2P 1P4',email:'steelrockenergyservices@outlook.com',phone:'1-587-437-8777'},invoices:[],draft:null};try{const d=JSON.parse(localStorage.getItem(key));if(d&&Array.isArray(d.invoices))db=d}catch(e){};
 const blankRow=()=>({qty:'',description:'',price:'',unit:''});const uid=()=>globalThis.crypto?.randomUUID?.()||('inv-'+Date.now()+'-'+Math.random().toString(36).slice(2));const money=n=>new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(n);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // Per-employee, per-browser defaults. Never change prices on saved invoices when preferences change.
-const prefDefaults={fuelPercent:15,hotelNightlyRate:100,appearance:'light'};
+const prefDefaults={fuelPercent:15,hotelNightlyRate:150,appearance:'light'};
 let preferences={...prefDefaults};
 const bounded=(value,min,max,fallback)=>{const n=Number(value);return Number.isFinite(n)&&n>=min&&n<=max?n:fallback};
 function applyAppearance(){
@@ -383,7 +383,7 @@ function loadEmployeePreferences(userId){
       const stored=JSON.parse(localStorage.getItem('steel-rock-preferences-v1:'+userId)||'null');
       if(stored&&typeof stored==='object'){
         preferences.fuelPercent=bounded(stored.fuelPercent,0,100,15);
-        preferences.hotelNightlyRate=bounded(stored.hotelNightlyRate,0,100000,100);
+        preferences.hotelNightlyRate=bounded(stored.hotelNightlyRate,0,100000,150);
         preferences.appearance=stored.appearance==='dark'?'dark':'light';
       }
     }catch(error){console.warn('Employee preferences unavailable',error)}
@@ -418,12 +418,30 @@ function persist(){db.draft=current;try{localStorage.setItem(key,JSON.stringify(
 function isFuelRow(row){return row?.formula==='fuel15'||row?.formula==='fuelPct'}
 function fuelRate(row){return row?.formula==='fuel15'?15:bounded(row?.fuelPercent,0,100,15)}
 function numericCharge(value){const cleaned=String(value??'').trim().replace(/[$,\s]/g,'');const n=Number(cleaned);return Number.isFinite(n)?n:0}
+function combinedHotelRate(description){
+ const text=String(description??'');
+ const hotel=text.match(/\bhotel(?:\s+accommodation)?\s*@\s*\$?\s*(\d+(?:,\d{3})*(?:\.\d{1,2})?)(?![\d.,])/i);
+ const sub=text.match(/\bsub(?:sistence)?\.?\s*@\s*\$?\s*(\d+(?:,\d{3})*(?:\.\d{1,2})?)(?![\d.,])/i);
+ if(!hotel||!sub)return null;
+ return (Math.round(numericCharge(hotel[1])*100)+Math.round(numericCharge(sub[1])*100))/100;
+}
+function syncHotelRates(){
+ current.rows.forEach((row,i)=>{
+   if(isFuelRow(row))return;
+   const rate=combinedHotelRate(row.description);
+   const price=document.querySelector('[data-i="'+i+'"][data-r="price"]');
+   if(rate!==null){
+     row.price=rate.toFixed(2);
+     if(price){price.value=row.price;price.readOnly=true;price.title='Automatic: hotel + subsistence. Change amounts in the description.'}
+   }
+ });
+}
 function rowChargeCents(row){return Math.round(numericCharge(row?.qty)*numericCharge(row?.price)*100)}
 function baseCents(inv){const first=inv.rows.find(r=>r&&!isFuelRow(r));return first?rowChargeCents(first):0}
 function lineCents(inv,index){const r=inv.rows[index];if(!r)return 0;if(isFuelRow(r))return Math.round(baseCents(inv)*fuelRate(r)/100);return rowChargeCents(r)}
 function syncFuel(){current.rows.forEach((r,i)=>{if(isFuelRow(r)){const rate=fuelRate(r);r.qty='1';r.price=(lineCents(current,i)/100).toFixed(2);r.description='Fuel surcharge @ '+rate+'% × '+money(baseCents(current)/100)}['qty','price','description'].forEach(k=>{const el=document.querySelector(`[data-i="${i}"][data-r="${k}"]`);if(el){el.readOnly=isFuelRow(r);el.title=isFuelRow(r)?'Automatic: '+fuelRate(r)+'% of the first line amount':'';if(isFuelRow(r))el.value=r[k]}})})}
 function totals(inv=current){const subtotal=inv.rows.reduce((s,r,i)=>s+lineCents(inv,i),0);const gst=Math.round(subtotal*5/100),pst=0;return {subtotal:subtotal/100,gst:gst/100,pst:pst/100,total:(subtotal+gst+pst)/100}}
-function calc(){syncFuel();const t=totals();$('#subtotal').textContent=money(t.subtotal);$('#gsttotal').textContent=money(t.gst);$('#total').textContent=money(t.total);$$('[data-amount]').forEach(e=>{const r=current.rows[+e.dataset.amount];e.textContent=r&&String(r.qty??'').trim()!==''&&String(r.price??'').trim()!==''?money(lineCents(current,+e.dataset.amount)/100):''})}
+function calc(){syncHotelRates();syncFuel();syncHotelRates();const t=totals();$('#subtotal').textContent=money(t.subtotal);$('#gsttotal').textContent=money(t.gst);$('#total').textContent=money(t.total);$$('[data-amount]').forEach(e=>{const r=current.rows[+e.dataset.amount];e.textContent=r&&String(r.qty??'').trim()!==''&&String(r.price??'').trim()!==''?money(lineCents(current,+e.dataset.amount)/100):''})}
 function renderRows(){if(!Array.isArray(current.rows))current.rows=[];$('#rows').innerHTML=current.rows.map((r,i)=>`<tr><td class="row-action"><button type="button" class="remove" aria-label="Delete line ${i+1}" title="Delete line ${i+1}" data-remove="${i}">×</button></td><td><input aria-label="Quantity line ${i+1}" type="number" min="0" step="any" data-i="${i}" data-r="qty" value="${esc(r.qty)}"></td><td class="desc"><div class="description-grow"><textarea wrap="soft" aria-label="Description line ${i+1}" rows="1" data-i="${i}" data-r="description" placeholder="Describe the work or item">${esc(r.description)}</textarea><div class="description-print" aria-hidden="true">${esc(r.description)}</div></div></td><td><input aria-label="Price line ${i+1}" type="number" step=".01" data-i="${i}" data-r="price" value="${esc(r.price)}"></td><td class="desc"><input aria-label="Unit line ${i+1}" data-i="${i}" data-r="unit" value="${esc(r.unit)}"></td><td class="amount" data-amount="${i}"></td></tr>`).join('');$('#line-count').textContent=current.rows.length+' line'+(current.rows.length===1?'':'s');calc();resize()}
 function resize(){
  document.querySelectorAll('textarea').forEach(t=>{
@@ -456,7 +474,7 @@ document.addEventListener('click',e=>{const rm=e.target.closest('[data-remove]')
 $('#add').onclick=()=>{current.rows.push(blankRow());renderRows();persist()};
 $('#remove-last').onclick=()=>{if(current.rows.length)deleteLine(current.rows.length-1);else toast('No lines left to delete')};
 $('#add-fuel').onclick=()=>{if(current.rows.some(isFuelRow)){toast('The automatic fuel line is already present');return}if(current.rows.length===0)current.rows.push(blankRow());current.rows.splice(1,0,{...blankRow(),qty:'1',description:'Fuel surcharge @ '+preferences.fuelPercent+'% × first line',formula:'fuelPct',fuelPercent:preferences.fuelPercent});renderRows();persist();toast('Automatic fuel line added at '+preferences.fuelPercent+'%')};
-$('#add-hotel').onclick=()=>{current.rows.push({...blankRow(),qty:'1',description:'Hotel accommodation',price:preferences.hotelNightlyRate.toFixed(2),unit:'night'});renderRows();persist();toast('Hotel line added at '+money(preferences.hotelNightlyRate)+' per night')};
+$('#add-hotel').onclick=()=>{const hotel=preferences.hotelNightlyRate,sub=50;current.rows.push({...blankRow(),qty:'1',description:'Hotel @ '+money(hotel)+'; Sub @ '+money(sub),price:(hotel+sub).toFixed(2),unit:'night'});renderRows();persist();toast('Hotel and subsistence added at '+money(hotel+sub)+' per night')};
 $('#note').onclick=()=>{current.rows.push(blankRow());renderRows();$('[data-r="description"]').at(-1).focus();persist()};
 $('#save').onclick=()=>{if(!String(current.employeeName||'').trim()){toast('Enter the employee name before saving.');$('#employee-name').focus();return}current.employeeName=current.employeeName.trim();if(!current.number.trim()){toast('Add an invoice number before saving.');$('[data-f="number"]').focus();return}if(db.invoices.some(i=>i.id!==current.id&&i.number===current.number)){toast('That invoice number already exists. Choose a unique number.');return}current.localSavedAt=new Date().toISOString();const i=db.invoices.findIndex(i=>i.id===current.id);if(i>=0)db.invoices[i]=structuredClone(current);else db.invoices.unshift(structuredClone(current));persist();savedList();toast('Invoice saved on this device')};
 $('#new').onclick=()=>{if(!confirm('Start a blank invoice? Save your current invoice first if you need to keep it.'))return;current=fresh();render();persist()};
@@ -701,4 +719,4 @@ if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostn
    q('signedInName').textContent=label;q('drawerIdentity').textContent=label;q('welcomeTitle').textContent='Welcome, '+label;q('menuInvoiceCount').textContent='Loading invoice count…';
  },closeMenu,workspace,home};
 })();
-</script><script src="cloud-config.js?v=14"></script><script src="cloud-auth.js?v=21"></script><script src="team-invoices.js?v=43"></script><script src="native-ios.js"></script><script src="invoice-export.js?v=13"></script></body></html>
+</script><script src="cloud-config.js?v=14"></script><script src="cloud-auth.js?v=21"></script><script src="team-invoices.js?v=44"></script><script src="native-ios.js"></script><script src="invoice-export.js?v=13"></script></body></html>
