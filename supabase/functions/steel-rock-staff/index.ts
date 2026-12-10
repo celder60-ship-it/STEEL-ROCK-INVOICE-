@@ -43,6 +43,7 @@ async function requireAdmin(req){
 async function directory(callerId){
   const {data,error}=await admin.from("steel_rock_employee_directory")
     .select("employee_id,display_name,enabled,created_at,updated_at,auth_user_id")
+    .is("removed_at",null)
     .order("created_at",{ascending:true});
   if(error)throw error;
   const {data:profiles,error:profileError}=await admin.from("invoice_profiles").select("user_id,role,active");
@@ -87,7 +88,7 @@ async function createStaff(name,enabled=true){
 async function staffRecord(id){
   if(!/^SR-[A-Z2-9]{8}$/.test(id))throw new Error("Invalid employee ID.");
   const {data,error}=await admin.from("steel_rock_employee_directory")
-    .select("employee_id,auth_user_id,display_name,enabled").eq("employee_id",id).single();
+    .select("employee_id,auth_user_id,display_name,enabled").eq("employee_id",id).is("removed_at",null).single();
   if(error||!data)throw new Error("Employee ID not found.");
   return data;
 }
@@ -212,6 +213,13 @@ Deno.serve(async req=>{
     if(action==="create")return respond(await createStaff(body.name),200,origin);
     if(action==="disable"||action==="enable"){
       return respond(await setEnabled(normalId(body.employeeId),action==="enable"),200,origin);
+    }
+    if(action==="remove"){
+      if(!ownerAdministratorIds.has(callerId))return respond({error:"Only Cody and Jamie can remove linked accounts."},403,origin);
+      const id=normalId(body.employeeId);
+      const {error}=await admin.rpc("steel_rock_remove_linked_account",{p_caller:callerId,p_employee_id:id});
+      if(error)throw new Error("Could not remove account: "+error.message);
+      return respond({employeeId:id,removed:true},200,origin);
     }
     if(action==="promote"||action==="demote")return respond(await setAdministrator(normalId(body.employeeId),action==="promote",callerId),200,origin);
     if(action==="reset")return respond(await resetPasscode(normalId(body.employeeId),callerId),200,origin);
