@@ -329,6 +329,53 @@
     setTimeout(()=>URL.revokeObjectURL(url),60000);
     toast('Invoice file prepared: '+filename);
   }
+  let previewing=false;
+  async function previewInvoice(){
+    if(previewing||exporting)return;
+    const button=document.querySelector('#preview-invoice');
+    const dock=document.querySelector('#dockPreview');
+    previewing=true;
+    const buttons=[button,dock].filter(Boolean);
+    const urls=[];
+    let dialog=null;
+    buttons.forEach(b=>{b.disabled=true;b.textContent='Loading…'});
+    try{
+      calc();
+      const snapshot=JSON.parse(JSON.stringify(current));
+      const pages=await renderPages(snapshot);
+      if(!document.getElementById('invoicePreviewStyle')){
+        const style=document.createElement('style');style.id='invoicePreviewStyle';
+        style.textContent=`
+          #invoicePreview{box-sizing:border-box;width:min(96vw,920px);max-width:96vw;max-height:94dvh;padding:0;border:0;border-radius:12px;overflow:auto;background:#e8ebef;color:#171717;margin:auto}
+          #invoicePreview::backdrop{background:#000a}
+          #invoicePreview .preview-header{position:sticky;top:0;z-index:2;background:#fff;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #cbd0d5}
+          #invoicePreview .preview-header h2{font-size:17px;margin:0}
+          #invoicePreview .preview-header p{font-size:12px;margin:4px 0 0}
+          #invoicePreview .preview-pages{padding:10px;display:grid;gap:14px}
+          #invoicePreview figure{margin:0;min-width:0}
+          #invoicePreview img{display:block;width:100%;height:auto;background:#fff;box-shadow:0 2px 8px #0002;touch-action:pan-x pan-y pinch-zoom}
+          #invoicePreview figcaption{text-align:center;font-size:12px;padding:5px}
+          @media print{#invoicePreview{display:none!important}}
+        `;
+        document.head.append(style);
+      }
+      document.getElementById('invoicePreview')?.remove();
+      dialog=document.createElement('dialog');dialog.id='invoicePreview';
+      dialog.setAttribute('aria-label','Invoice preview');
+      dialog.innerHTML='<div class="preview-header"><div><h2>Invoice preview</h2><p class="preview-caption"></p></div><button type="button" class="preview-close">Close</button></div><div class="preview-pages"></div>';
+      dialog.querySelector('.preview-caption').textContent='Invoice '+snapshot.number+' · '+pages.length+' page'+(pages.length===1?'':'s');
+      for(let i=0;i<pages.length;i++){
+        const url=URL.createObjectURL(await canvasBlob(pages[i],'image/jpeg',.94));urls.push(url);
+        const figure=document.createElement('figure'),image=document.createElement('img'),caption=document.createElement('figcaption');
+        image.src=url;image.alt='Invoice '+snapshot.number+', page '+(i+1);caption.textContent='Page '+(i+1)+' of '+pages.length;
+        figure.append(image,caption);dialog.querySelector('.preview-pages').append(figure);
+      }
+      dialog.querySelector('.preview-close').onclick=()=>dialog.close();
+      dialog.addEventListener('close',()=>{urls.forEach(u=>URL.revokeObjectURL(u));dialog.remove()},{once:true});
+      document.body.append(dialog);dialog.showModal();
+    }catch(error){urls.forEach(u=>URL.revokeObjectURL(u));dialog?.remove();console.error(error);alert(error?.message||'Could not preview invoice.');}
+    finally{previewing=false;buttons.forEach(b=>{b.disabled=false;b.textContent='Preview'})}
+  }
   let exporting=false;
   async function exportInvoice(format){
     if(exporting)return;
@@ -348,4 +395,5 @@
   if(isIphoneBrowser())document.querySelector('#save-image').textContent='Save Image / Photos';
   document.querySelector('#save-pdf').onclick=()=>exportInvoice('pdf');
   document.querySelector('#save-image').onclick=()=>exportInvoice('png');
+  document.querySelector('#preview-invoice').onclick=previewInvoice;
 })();
