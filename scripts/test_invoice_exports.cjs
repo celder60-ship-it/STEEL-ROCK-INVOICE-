@@ -77,6 +77,14 @@ async function main(){
   await page.evaluate(()=>{window.SteelRockUI.setAuthenticated(true,'Test Employee');window.SteelRockUI.workspace()});
   assert.equal(await page.locator('#employee-name').inputValue(),'Test Employee');
   assert.match(await page.locator('#saved').textContent(),/Employee: Test Employee/);
+  await page.locator('#dockPreview').click();
+  await page.locator('#invoicePreview').waitFor({state:'visible',timeout:30000});
+  assert.match(await page.locator('#invoicePreview .preview-caption').textContent(),/90001/);
+  assert.equal(await page.locator('#invoicePreview img').count(),1);
+  await page.waitForFunction(()=>document.querySelector('#invoicePreview img')?.naturalWidth>0);
+  await page.locator('#invoicePreview .preview-close').click();
+  assert.equal(await page.locator('#invoicePreview').count(),0);
+  console.log('Invoice preview uses rendered export page and closes without saving.');
   for(const [id,ext] of [['save-pdf','pdf'],['save-image','png']]){
    const pending=page.waitForEvent('download',{timeout:30000});
    await page.locator('#'+id).click();
