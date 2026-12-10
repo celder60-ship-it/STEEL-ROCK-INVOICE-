@@ -218,7 +218,7 @@
   // iPhone Safari normally downloads images to Files instead of Photos.
   // Create the PNG first, then require a fresh tap for the iOS share sheet.
   // The same image stays visible for the long-press Save Image fallback.
-  function showIphoneImageSave(blob,filename,shareMode=false){
+  function showIphoneImageSave(blob,filename,shareMode=false,copyRequested=false){
     const id='steelRockImageSave';
     const old=document.getElementById(id);
     if(old){if(old.open)old.close();old.remove()}
@@ -272,7 +272,7 @@
     const download=dialog.querySelector('.download-photo');
     download.href=url;download.download=filename;
     const share=dialog.querySelector('.save-photo');
-    if(shareMode){dialog.querySelector('h2').textContent='Share invoice image';dialog.querySelector('p').textContent='Share the full PNG invoice using your phone’s share menu.';share.textContent='Share Image';dialog.querySelector('.image-help').textContent='Choose Messages, email, or another available sharing app.';}
+    if(shareMode){dialog.querySelector('h2').textContent='Share invoice image';dialog.querySelector('p').textContent=copyRequested?'A PNG download has been requested. Share the same invoice using your phone’s share menu.':'Share the full PNG invoice using your phone’s share menu. Use Save PNG to Files if the automatic save was unavailable.';share.textContent='Share Image';dialog.querySelector('.image-help').textContent=copyRequested?'Check Downloads or Files for your copy. Choose Messages, email, or another sharing app.':'Choose Messages, email, or another available sharing app.';}
     const supported=typeof navigator.share==='function'&&
       (typeof navigator.canShare!=='function'||navigator.canShare({files:[file]}));
     if(!supported){
@@ -325,10 +325,36 @@
       showIphoneImageSave(blob,filename);
       return;
     }
+    requestDownload(blob,filename);
+    toast('Invoice file prepared: '+filename);
+  }
+  function requestDownload(blob,filename){
     const url=URL.createObjectURL(blob),a=document.createElement('a');
     a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),60000);
-    toast('Invoice file prepared: '+filename);
+  }
+  async function saveAndShareImage(blob,filename){
+    const cap=window.Capacitor;
+    if(cap?.getPlatform?.()==='ios'&&typeof cap.nativePromise==='function'){
+      const data=await toBase64(blob);
+      try{
+        await cap.nativePromise('Filesystem','writeFile',{path:filename,data,directory:'DOCUMENTS'});
+      }catch(error){console.warn('Automatic Documents save unavailable',error);showIphoneImageSave(blob,filename,true,false);return}
+      // Use a cache file for the share sheet while retaining the Documents copy.
+      const file=await cap.nativePromise('Filesystem','writeFile',{path:filename,data,directory:'CACHE'});
+      toast('Invoice image saved to Documents');
+      await cap.nativePromise('Share','share',{title:filename,files:[file.uri],dialogTitle:'Share invoice'});
+      return;
+    }
+    let copyRequested=false;
+    try{
+      if(window.InvoiceAndroid&&typeof window.InvoiceAndroid.saveInvoiceFile==='function'){
+        const result=window.InvoiceAndroid.saveInvoiceFile(await toBase64(blob),filename,blob.type);
+        if(result===false)throw Error('Device rejected the save.');
+      }else requestDownload(blob,filename);
+      copyRequested=true;
+    }catch(error){console.warn('Automatic image save unavailable',error)}
+    showIphoneImageSave(blob,filename,true,copyRequested);
   }
   let previewing=false;
   async function previewInvoice(){
@@ -389,11 +415,8 @@
       const filename='Invoice-'+(String(snapshot.number||'draft').replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,80)||'draft')+'.'+format;
       const canvases=await renderPages(snapshot);
       const blob=format==='pdf'?await createPDF(canvases):await createPNG(canvases);
-      if(shareMode){
-        const cap=window.Capacitor;
-        if(cap?.getPlatform?.()==='ios'&&typeof cap.nativePromise==='function')await saveFile(blob,filename);
-        else showIphoneImageSave(blob,filename,true);
-      }else await saveFile(blob,filename);
+      if(shareMode)await saveAndShareImage(blob,filename);
+      else await saveFile(blob,filename);
     }catch(e){console.error(e);alert(e?.message||'Unable to export this invoice. Please try again.')}
     finally{exporting=false;buttons.forEach(b=>b.disabled=false)}
   }
