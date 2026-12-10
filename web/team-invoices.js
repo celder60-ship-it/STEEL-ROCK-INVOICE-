@@ -236,13 +236,15 @@
  let openRequest=0;
  async function openTeam(row){
    const request=++openRequest;
+   if(current.cloudId!==row.id&&!(await flushSave(false)))return;
+   if(request!==openRequest)return;
    const pending=db.invoices.find(inv=>inv.cloudId===row.id&&inv.cloudSyncPending);
    if(pending&&!confirm('You have unsent local changes to this invoice. Open the shared version instead?'))return;
    const currentSaved=db.invoices.find(inv=>current.cloudId?inv.cloudId===current.cloudId:inv.id===current.id)||teamRows.find(r=>r.id===current.cloudId);
    const baseline=currentSaved?.data?cloud.normalize(currentSaved):currentSaved;
    const hasWork=Boolean(current.customer||current.date||current.location||current.notes||current.rows?.some(r=>!r.formula&&[r.qty,r.description,r.price,r.unit].some(v=>String(v??'').trim())));
    const dirty=hasWork&&(!baseline||JSON.stringify(current)!==JSON.stringify(baseline));
-   if(dirty&&current.cloudId!==row.id&&!confirm('Open invoice '+row.invoice_number+'? Save your current unsaved changes first if needed.'))return;
+   if(dirty&&current.cloudId!==row.id&&needsSave())return;
    let latest=row;
    try{latest=await cloud.getInvoice(row.id)}catch(error){tell('Opening last loaded invoice: '+error.message)}
    if(request!==openRequest)return;
@@ -329,52 +331,106 @@
    }catch(error){$('menuInvoiceCount').textContent='Invoice count unavailable';tell('Could not refresh shared invoices: '+error.message);console.error(error)}
  }
  const oldSave=$('save').onclick;
- let saving=false;
- $('save').onclick=async()=>{
-   if(saving)return;
-   if(readonly()){toast('Only the original employee or administrator can edit this invoice.');return}
-   if(!cloud.profile){oldSave();return}
-   if(!String(current.number||'').trim()){toast('Enter an invoice number.');return}
+ let savePromise=null,autoTimer=null;
+ const meaningful=inv=>Boolean(inv?.cloudId||['customer','address','contact','location','po','notes'].some(k=>String(inv?.[k]??'').trim())||inv?.rows?.some(r=>r&&!isFuelRow(r)&&['qty','description','price','unit'].some(k=>String(r[k]??'').trim())));
+ const fingerprint=inv=>{
+   if(!inv)return '';
+   const copy={...inv};
+   for(const k of ['cloudId','cloudOwnerId','cloudVersion','cloudSyncedAt','cloudSyncPending','localSavedAt','manualTicketNumber','descriptionBeforeCopy','descriptionBeforeCopyCount','autoSaveOwnerId'])delete copy[k];
+   return JSON.stringify(copy);
+ };
+ const ownLocal=inv=>inv.cloudId?canEdit(inv):(!inv.autoSaveOwnerId||inv.autoSaveOwnerId===cloud.user?.id)&&(!inv.employeeName||String(inv.employeeName).trim().toLowerCase()===String(cloud.profile?.display_name||'').trim().toLowerCase());
+ const savedVersion=inv=>db.invoices.find(i=>i.id===inv.id||(inv.cloudId&&i.cloudId===inv.cloudId));
+ function needsSave(inv=current){
+   if(!cloud.profile||!ownLocal(inv)||!meaningful(inv)||!String(inv.number||'').trim())return false;
+   const previous=savedVersion(inv);
+   return Boolean(inv.cloudSyncPending||previous?.cloudSyncPending||!previous?.cloudId||fingerprint(inv)!==fingerprint(previous));
+ }
+ function stash(inv){
+   const pending=structuredClone(inv);
+   if(!pending.cloudId)pending.autoSaveOwnerId=cloud.user?.id;
+   pending.cloudSyncPending=true;
+   pending.localSavedAt=new Date().toISOString();
+   const i=db.invoices.findIndex(x=>x.id===pending.id||(pending.cloudId&&x.cloudId===pending.cloudId));
+   if(i>=0)db.invoices[i]=pending;else db.invoices.unshift(pending);
+   if(current.id===inv.id){current.cloudSyncPending=true;current.autoSaveOwnerId=pending.autoSaveOwnerId}
+   persist();
+   return pending;
+ }
+ async function saveSnapshot(manual=false){
+   if(readonly()){if(manual)toast('Only the original employee or administrator can edit this invoice.');return !manual}
+   if(!cloud.profile){if(manual)oldSave();return true}
+   if(!ownLocal(current)){toast('This draft belongs to a different employee.');return false}
+   if(!String(current.number||'').trim()){if(manual)toast('Enter an invoice number.');return !manual}
+   if(!manual&&!needsSave())return true;
    if(!current.cloudId||mine(current))current.employeeName=cloud.profile.display_name;
    db.employeeName=cloud.profile.display_name;
-   $('employee-name').value=current.employeeName;
-   current.cloudSyncPending=true;
-   const button=$('save'),editorStatus=$('status');
-   saving=true;button.disabled=true;button.textContent='Saving…';
-   let savedRow=null,saveError=null,displayError=null;
+   calc();
+   const snapshot=stash(current),submitted=fingerprint(snapshot),button=$('save'),editorStatus=$('status');
+   button.disabled=true;button.textContent='Saving…';
+   tell('Saving invoice to the shared team library…');editorStatus.textContent='Saving invoice…';
    try{
-     savedLocal(current);
-     tell('Saving invoice to the shared team library…');
-     editorStatus.textContent='Saving to shared team library…';
-     savedRow=await cloud.saveInvoice(current);
-     if(!savedRow?.id)throw new Error('The server did not return a saved invoice.');
-     const synced=cloud.normalize(savedRow);
-     if(!synced.id)synced.id=current.id;
-     const at=db.invoices.findIndex(i=>i.id===synced.id||i.cloudId===savedRow.id);
-     if(at>=0)db.invoices[at]=structuredClone(synced);
-     else db.invoices.unshift(structuredClone(synced));
-     current=synced;
-     const rowAt=teamRows.findIndex(i=>i.id===savedRow.id);
-     if(rowAt>=0)teamRows[rowAt]=savedRow;else teamRows.unshift(savedRow);
-     persist();render();showTeam();
+     const row=await cloud.saveInvoice(snapshot);
+     if(!row?.id)throw Error('The server did not return a saved invoice.');
+     const synced=cloud.normalize(row);
+     if(!synced.id)synced.id=snapshot.id;
+     delete synced.autoSaveOwnerId;
+     const at=db.invoices.findIndex(i=>i.id===snapshot.id||i.cloudId===row.id);
+     const same=current.id===snapshot.id;
+     const changed=same&&fingerprint(current)!==submitted;
+     if(same&&changed){
+       // Keep edits typed during the request; only adopt server identity/version.
+       if(current.number===snapshot.number)current.number=synced.number;
+       else current.manualTicketNumber=true;
+       for(const k of ['cloudId','cloudOwnerId','cloudVersion','cloudSyncedAt'])current[k]=synced[k];
+       current.cloudSyncPending=true;
+       delete current.autoSaveOwnerId;
+       if(at>=0)db.invoices[at]=structuredClone(current);else db.invoices.unshift(structuredClone(current));
+       const numberField=document.querySelector('[data-f="number"]');if(numberField&&numberField!==document.activeElement)numberField.value=current.number;
+     }else{
+       if(at>=0)db.invoices[at]=structuredClone(synced);else db.invoices.unshift(structuredClone(synced));
+       if(same){current=synced;const field=document.querySelector('[data-f="number"]');if(field)field.value=current.number;}
+     }
+     const rowAt=teamRows.findIndex(i=>i.id===row.id);
+     if(rowAt>=0)teamRows[rowAt]=row;else teamRows.unshift(row);
+     try{persist();savedList();showTeam()}catch(error){console.error(error)}
+     const message=changed?'New changes pending autosave':'Saved to team library · Invoice '+row.invoice_number;
+     tell(message);editorStatus.textContent=message;
+     if(manual)toast('Invoice saved successfully for '+row.employee_name);
+     return true;
    }catch(error){
      console.error(error);
-     if(savedRow)displayError=error;else saveError=error;
-   }finally{
-     saving=false;button.textContent='Save invoice';lockEditor();
-     if(savedRow){
-       const message='Saved to team library · Invoice '+savedRow.invoice_number+' · '+savedRow.employee_name;
-       tell(message);editorStatus.textContent=message;
-       toast(displayError?'Invoice saved online. Refresh to update the display.':'Invoice saved successfully for '+savedRow.employee_name);
-     }else{
-       const message='Not saved to team library: '+(saveError?.message||'Unknown error')+'. Your local draft is retained.';
-       tell(message);editorStatus.textContent=message;toast(message);
-       try{savedList()}catch(error){console.error(error)}
-     }
+     const message='Not saved online: '+(error?.message||'Unknown error')+'. Local copy retained; upload pending.';
+     tell(message);editorStatus.textContent=message;toast(message);
+     try{savedList()}catch(e){console.error(e)}
+     return false;
+   }finally{button.textContent='Save invoice';lockEditor()}
+ }
+ async function flushSave(manual=false){
+   clearTimeout(autoTimer);
+   if(savePromise){const ok=await savePromise;if(!ok)return false;manual=false}
+   for(let attempt=0;attempt<3;attempt++){
+     if(!manual&&!needsSave())return true;
+     if(savePromise){const ok=await savePromise;if(!ok)return false;manual=false;continue}
+     savePromise=saveSnapshot(manual);
+     let ok;try{ok=await savePromise}finally{savePromise=null}
+     if(!ok)return false;
+     manual=false;
    }
+   return !needsSave();
+ }
+ window.SteelRockAutoSave={
+   flush:flushSave,
+   changed(){clearTimeout(autoTimer);if(needsSave())autoTimer=setTimeout(()=>flushSave(false),1800)},
+   stash(){if(needsSave())stash(current)}
  };
+ $('save').onclick=()=>flushSave(true);
+ window.addEventListener('online',()=>flushSave(false));
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){window.SteelRockAutoSave.stash();void flushSave(false)}});
+ window.addEventListener('pagehide',()=>window.SteelRockAutoSave.stash());
  const oldDelete=$('delete').onclick;
  $('delete').onclick=async()=>{
+   clearTimeout(autoTimer);if(savePromise)await savePromise;
    if(!current.cloudId){oldDelete();return}
    if(!mine(current)){toast('You can only delete your own invoices.');return}
    if(!confirm('Delete this invoice for everyone on the team? This cannot be undone.'))return;
@@ -387,7 +443,8 @@
    }catch(error){tell('Could not delete invoice: '+error.message);toast('Delete failed; invoice not removed.')}
  };
  const oldNew=$('new').onclick;
- $('new').onclick=()=>{
+ $('new').onclick=async()=>{
+   if(!(await flushSave(false)))return;
    const prior=current.id;oldNew();
    if(current.id!==prior&&cloud.profile){
      current.employeeName=cloud.profile.display_name;
@@ -395,7 +452,8 @@
    }
  };
  const oldDuplicate=$('duplicate').onclick;
- $('duplicate').onclick=()=>{
+ $('duplicate').onclick=async()=>{
+   if(!(await flushSave(false)))return;
    oldDuplicate();
    for(const property of ['cloudId','cloudOwnerId','cloudVersion','cloudSyncedAt','cloudSyncPending','manualTicketNumber'])delete current[property];
    if(cloud.profile)current.employeeName=cloud.profile.display_name;
@@ -423,7 +481,7 @@
  $('teamSearch').oninput=showTeam;
  $('teamUpload').onclick=async()=>{
    if(!cloud.profile)return;
-   const records=db.invoices.filter(i=>!i.cloudId||i.cloudSyncPending).filter(i=>!i.cloudId||canEdit(i));
+   const records=db.invoices.filter(i=>!i.cloudId||i.cloudSyncPending).filter(ownLocal);
    if(!records.length){toast('All your local invoices are already uploaded.');return}
    if(!confirm('Upload '+records.length+' local invoice(s) as '+cloud.profile.display_name+'? New invoices receive a unique team number unless you manually entered a ticket number.'))return;
    let done=0;
@@ -442,6 +500,7 @@
    persist();render();await refresh();toast(done+' invoice(s) shared with your team');
  };
  $('teamSignOut').onclick=async()=>{
+   if(!(await flushSave(false))&&!confirm('Current invoice is saved locally only. Sign out anyway?'))return;
    if(db.invoices.some(i=>i.cloudSyncPending)&&!confirm('Some invoice changes have not uploaded. Sign out anyway?'))return;
    await cloud.signOut();
    teamRows=[];linkedEmployees=[];selectedEmployee=null;
@@ -465,6 +524,6 @@
    tell('Restoring your saved employee session…');
    await cloud.restore();
    setup();
-   if(cloud.profile)await refresh();
+   if(cloud.profile){await refresh();window.SteelRockAutoSave.changed();}
  })().catch(err=>{tell('Team sign-in needs attention: '+err.message);console.error(err)});
 })();
