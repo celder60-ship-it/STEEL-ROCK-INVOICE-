@@ -268,7 +268,7 @@
    // first-install number (03959). Advance it to the next available number.
    const blankFields=['date','customer','address','contact','location','po',
      'soldBy','terms','fob','via','notes'];
-   const untouched=!current.cloudId&&!db.invoices.some(i=>i.id===current.id)&&
+   const untouched=!current.manualTicketNumber&&!current.cloudId&&!db.invoices.some(i=>i.id===current.id)&&
      blankFields.every(k=>!String(current[k]||'').trim())&&
      Array.isArray(current.rows)&&current.rows.every(r=>r?.formula==='fuel15'||
        ['qty','description','price','unit'].every(k=>!String(r?.[k]||'').trim()));
@@ -332,7 +332,7 @@
    }catch(error){
      console.error(error);
      tell('Saved on this device; team upload pending: '+error.message);
-     toast('Saved locally. Tap Save again when connected.');
+     toast('Saved locally; team save failed: '+error.message);
      savedList();
    }finally{button.disabled=false;lockEditor()}
  };
@@ -360,7 +360,7 @@
  const oldDuplicate=$('duplicate').onclick;
  $('duplicate').onclick=()=>{
    oldDuplicate();
-   for(const property of ['cloudId','cloudOwnerId','cloudVersion','cloudSyncedAt','cloudSyncPending'])delete current[property];
+   for(const property of ['cloudId','cloudOwnerId','cloudVersion','cloudSyncedAt','cloudSyncPending','manualTicketNumber'])delete current[property];
    if(cloud.profile)current.employeeName=cloud.profile.display_name;
    render();persist();
  };
@@ -388,7 +388,7 @@
    if(!cloud.profile)return;
    const records=db.invoices.filter(i=>!i.cloudId||i.cloudSyncPending).filter(i=>!i.cloudId||mine(i));
    if(!records.length){toast('All your local invoices are already uploaded.');return}
-   if(!confirm('Upload '+records.length+' local invoice(s) as '+cloud.profile.display_name+'? Each newly uploaded invoice will receive its own unique team invoice number.'))return;
+   if(!confirm('Upload '+records.length+' local invoice(s) as '+cloud.profile.display_name+'? New invoices receive a unique team number unless you manually entered a ticket number.'))return;
    let done=0;
    for(const inv of records){
      try{
