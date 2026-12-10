@@ -49,6 +49,19 @@ async function main(){
       x:Math.round(watermark.x-paper.x),y:Math.round(watermark.y-paper.y),
       markWidth:Math.round(watermark.width),markHeight:Math.round(watermark.height)};
   });
+  // Mobile description regression: every character must remain available and
+  // the table row must grow for both explicit line breaks and long wrapping.
+  const fullDescription=Array.from({length:14},(_,i)=>'Description line '+(i+1)+' — all field service details must remain visible.').join('\n');
+  const description=page.locator('[data-i="0"][data-r=description]');
+  await description.fill(fullDescription);
+  assert.equal(await description.inputValue(),fullDescription);
+  await page.waitForFunction(()=>{const t=document.querySelector('[data-i="0"][data-r=description]');return t.clientHeight>=t.scrollHeight-2});
+  await page.locator('#dockDescriptions').click();
+  await page.locator('#descriptionReader').waitFor({state:'visible'});
+  assert.equal(await page.locator('#descriptionReaderRows .reader-description').first().textContent(),fullDescription);
+  await page.locator('#closeDescriptions').click();
+  await description.fill('Field service test — invoice export');
+  console.log('Full mobile description layout and reader passed.');
   const watermarkBefore=await paperGeometry();
   await page.locator('#remove-last').click();
   assert.deepEqual(await paperGeometry(),watermarkBefore,
