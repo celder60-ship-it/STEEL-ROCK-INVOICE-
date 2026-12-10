@@ -51,7 +51,7 @@
     const id=encodeURIComponent(session.user.id);
     const rows=await request('/rest/v1/invoice_profiles?select=user_id,display_name,role,active&user_id=eq.'+id+'&limit=1');
     const p=rows?.[0];
-    if(!p?.active||p.role!=='employee')throw authError('This employee ID is inactive. Ask the administrator to enable it.');
+    if(!p?.active||!['employee','employer'].includes(p.role))throw authError('This employee ID is inactive. Ask the administrator to enable it.');
     profile=p;
     notify();
     return p;
@@ -173,7 +173,7 @@
     return inv;
   }
   window.SteelRockCloud={
-    configured,signInWithEmployeeId,normalizeEmployeeId,signOut,restore,listInvoices,listEmployees,compareInvoiceDates,getInvoice,saveInvoice,deleteInvoice,normalize,
+    configured,getToken,signInWithEmployeeId,normalizeEmployeeId,signOut,restore,listInvoices,listEmployees,compareInvoiceDates,getInvoice,saveInvoice,deleteInvoice,normalize,
     onChange(fn){listeners.push(fn)},get profile(){return profile},get user(){return session?.user||null}
   };
 })();
