@@ -16,7 +16,7 @@
   let session=configured?readStoredSession()||null:null,profile=null,epoch=0,restorePromise=null,restoreState=session?'restoring':'signed-out';
   function adoptStored(){
     const stored=readStoredSession();
-    if(stored===undefined)return;
+    if(stored===undefined||storageWriteFailed)return;
     if(stored?.user?.id===session?.user?.id&&stored){
       session=stored;return;
     }
@@ -26,7 +26,8 @@
   const authLock=fn=>navigator.locks?.request?navigator.locks.request(STORAGE+'-refresh',fn):fn();
   const listeners=[];
   function notify(){listeners.forEach(fn=>{try{fn(profile)}catch(error){console.error(error)}})}
-  function setSession(s){session=s;try{if(s)localStorage.setItem(STORAGE,JSON.stringify(s));else localStorage.removeItem(STORAGE)}catch{}}
+  let storageWriteFailed=false;
+  function setSession(s){session=s;try{if(s)localStorage.setItem(STORAGE,JSON.stringify(s));else localStorage.removeItem(STORAGE);storageWriteFailed=false}catch{storageWriteFailed=true}}
   function authError(message,code,status){const error=new Error(message||'Cloud service request failed.');error.code=code;error.status=status;return error}
   function terminalSessionError(error){
     return ['refresh_token_not_found','refresh_token_already_used','session_not_found','session_expired','user_not_found','user_banned','employee_inactive'].includes(error?.code)||
@@ -34,7 +35,9 @@
   }
   async function request(path,{method='GET',body,headers={},token=true}={}){
     if(!configured)throw authError('The shared invoice database is not connected.');
+    const expectedUser=session?.user?.id;
     const access=token?await getToken():null;
+    if(token&&expectedUser!==session?.user?.id)throw authError('Sign-in changed. Retry this request.');
     const res=await fetch(base+path,{
       method,cache:'no-store',
       headers:{apikey,'Content-Type':'application/json',...(access?{Authorization:'Bearer '+access}:{}),...headers},
@@ -60,6 +63,7 @@
           const refreshed=await request('/auth/v1/token?grant_type=refresh_token',{
             method:'POST',body:{refresh_token:prior.refresh_token},token:false
           });
+          adoptStored();
           if(epoch!==revision||session?.user?.id!==prior.user.id)throw authError('Sign-in changed during refresh.');
           if(!refreshed?.access_token||!refreshed?.refresh_token)throw authError('Incomplete session refresh. Try again.');
           setSession({...prior,...refreshed,user:refreshed.user||prior.user,expires_at:Math.floor(Date.now()/1000)+Number(refreshed.expires_in||3600)});
