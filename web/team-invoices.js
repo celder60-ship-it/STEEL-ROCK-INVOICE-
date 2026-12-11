@@ -29,11 +29,18 @@
    else if(current.cloudId&&!mine(current)&&isAdmin())$('status').textContent='Administrator editing · '+current.employeeName+' · original employee retained';
  }
  window.steelRockTeamReadOnly=lockEditor;
+ let reconnectTimer=null,waitingForSession=false,initializingSession=true;
  function setup(){
    const active=Boolean(cloud.profile);
+   const recovering=!active&&cloud.hasSession&&['retry','restoring'].includes(cloud.restoreState);
+   const recovered=active&&waitingForSession;
+   waitingForSession=recovering;
+   clearTimeout(reconnectTimer);
+   if(recovering)reconnectTimer=setTimeout(()=>{void retrySavedSession()},5000);
    if(active&&!isAdmin()&&((current.cloudId&&!mine(current))||(!current.cloudId&&current.autoSaveOwnerId&&current.autoSaveOwnerId!==cloud.user?.id))){current=fresh();current.employeeName=cloud.profile.display_name;render();persist()}
-   $('teamLogin').hidden=active;
+   $('teamLogin').hidden=active||recovering;
    $('teamAccount').hidden=!active;
+   $('sessionRecovery').hidden=!recovering;
    if(active){
      $('teamIdentity').textContent='Signed in: '+cloud.profile.display_name;
      if(!current.cloudId&&!String(current.employeeName||'').trim()){
@@ -43,10 +50,21 @@
        persist();
      }
      tell('Shared invoice library connected.');
-   }else tell('Enter your employee ID and access code to view the team invoice library.');
+   }else tell(recovering?'Restoring your saved login. Check your internet connection; the app will retry automatically.':'Enter your employee ID and access code to view the team invoice library.');
    window.SteelRockUI?.setAuthenticated(active,cloud.profile?.display_name);
    lockEditor();
+   if(recovered&&!initializingSession){void refresh().then(()=>window.SteelRockAutoSave?.changed())}
  }
+ async function retrySavedSession(){
+   if(!cloud.hasSession||cloud.profile)return;
+   $('retrySession').disabled=true;
+   try{await cloud.restore();setup()}finally{$('retrySession').disabled=false}
+ }
+ $('retrySession').onclick=retrySavedSession;
+ $('useDifferentLogin').onclick=async()=>{
+   if(!confirm('Sign out of the saved login and enter a different employee ID?'))return;
+   clearTimeout(reconnectTimer);await cloud.signOut();setup();
+ };
  function savedLocal(inv){
    const index=db.invoices.findIndex(i=>i.id===inv.id || (inv.cloudId&&i.cloudId===inv.cloudId));
    if(index<0)db.invoices.unshift(structuredClone(inv));
@@ -685,7 +703,7 @@
    }
    tell('Restoring your saved employee session…');
    await cloud.restore();
-   setup();
+   setup();initializingSession=false;
    if(cloud.profile){await refresh();window.SteelRockAutoSave.changed();}
  })().catch(err=>{tell('Team sign-in needs attention: '+err.message);console.error(err)});
 })();
