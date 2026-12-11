@@ -10,12 +10,28 @@
   const STORAGE='steel-rock-employee-session-v1';
   // Retire old phone/email sessions without touching saved invoice records.
   try{localStorage.removeItem('steel-rock-cloud-session-v1');localStorage.removeItem('steel-rock-phone-session-v1')}catch{}
-  let session=null,profile=null;
-  if(configured)try{const x=JSON.parse(localStorage.getItem(STORAGE));if(x?.access_token&&x?.refresh_token)session=x}catch{}
+  function readStoredSession(){
+    try{const x=JSON.parse(localStorage.getItem(STORAGE));return x?.access_token&&x?.refresh_token&&x?.user?.id?x:null}catch{return undefined}
+  }
+  let session=configured?readStoredSession()||null:null,profile=null,epoch=0,restorePromise=null,restoreState=session?'restoring':'signed-out';
+  function adoptStored(){
+    const stored=readStoredSession();
+    if(stored===undefined)return;
+    if(stored?.user?.id===session?.user?.id&&stored){
+      session=stored;return;
+    }
+    if(!stored&&!session)return;
+    session=stored;profile=null;epoch++;restoreState=session?'restoring':'signed-out';notify();
+  }
+  const authLock=fn=>navigator.locks?.request?navigator.locks.request(STORAGE+'-refresh',fn):fn();
   const listeners=[];
   function notify(){listeners.forEach(fn=>{try{fn(profile)}catch(error){console.error(error)}})}
   function setSession(s){session=s;try{if(s)localStorage.setItem(STORAGE,JSON.stringify(s));else localStorage.removeItem(STORAGE)}catch{}}
-  function authError(message){return new Error(message||'Cloud service request failed.')}
+  function authError(message,code,status){const error=new Error(message||'Cloud service request failed.');error.code=code;error.status=status;return error}
+  function terminalSessionError(error){
+    return ['refresh_token_not_found','refresh_token_already_used','session_not_found','session_expired','user_not_found','user_banned','employee_inactive'].includes(error?.code)||
+      ((error?.status===400||error?.status===401)&&/invalid refresh token|refresh token.*(?:not found|already used)|session.*(?:not found|expired)/i.test(error.message||''));
+  }
   async function request(path,{method='GET',body,headers={},token=true}={}){
     if(!configured)throw authError('The shared invoice database is not connected.');
     const access=token?await getToken():null;
@@ -27,33 +43,48 @@
     const raw=await res.text();
     let data=null;
     if(raw){try{data=JSON.parse(raw)}catch{data=raw}}
-    if(!res.ok)throw authError(typeof data==='object'?(data?.message||data?.error_description||data?.error||'Cloud request failed'):String(data||res.statusText));
+    if(!res.ok)throw authError(typeof data==='object'?(data?.message||data?.error_description||data?.error||'Cloud request failed'):String(data||res.statusText),data?.error_code||data?.code,res.status);
     return data;
   }
   async function getToken(){
+    adoptStored();
     if(!session?.access_token)throw authError('Sign in to sync invoices.');
     if(Number(session.expires_at||0)>Date.now()/1000+60)return session.access_token;
-    if(!session.refresh_token)throw authError('Your session has expired. Sign in again.');
-    // Refresh-token rotation: only one refresh request can run at a time.
     if(!getToken.refreshing){
-      getToken.refreshing=(async()=>{
-        const refreshed=await request('/auth/v1/token?grant_type=refresh_token',{
-          method:'POST',body:{refresh_token:session.refresh_token},token:false
-        });
-        setSession({...refreshed,expires_at:Math.floor(Date.now()/1000)+Number(refreshed.expires_in||3600)});
-      })().finally(()=>{getToken.refreshing=null});
+      getToken.refreshing=authLock(async()=>{
+        adoptStored();
+        if(!session?.refresh_token)throw authError('Your session has expired. Sign in again.');
+        if(Number(session.expires_at||0)>Date.now()/1000+60)return;
+        const prior=session,revision=epoch;
+        try{
+          const refreshed=await request('/auth/v1/token?grant_type=refresh_token',{
+            method:'POST',body:{refresh_token:prior.refresh_token},token:false
+          });
+          if(epoch!==revision||session?.user?.id!==prior.user.id)throw authError('Sign-in changed during refresh.');
+          if(!refreshed?.access_token||!refreshed?.refresh_token)throw authError('Incomplete session refresh. Try again.');
+          setSession({...prior,...refreshed,user:refreshed.user||prior.user,expires_at:Math.floor(Date.now()/1000)+Number(refreshed.expires_in||3600)});
+        }catch(error){
+          const latest=readStoredSession();
+          if(epoch===revision&&latest?.user?.id===prior.user.id&&latest.refresh_token!==prior.refresh_token){session=latest;return}
+          throw error;
+        }
+      }).finally(()=>{getToken.refreshing=null});
     }
     await getToken.refreshing;
+    if(!session?.access_token)throw authError('Sign in to sync invoices.');
     return session.access_token;
   }
   async function fetchProfile(){
     if(!session?.user?.id)throw authError('Please sign in again.');
-    const id=encodeURIComponent(session.user.id);
+    const revision=epoch,userId=session.user.id;
+    const id=encodeURIComponent(userId);
     const rows=await request('/rest/v1/invoice_profiles?select=user_id,display_name,role,active&user_id=eq.'+id+'&limit=1');
     const p=rows?.[0];
-    if(!p?.active||!['employee','employer'].includes(p.role))throw authError('This employee ID is inactive. Ask the administrator to enable it.');
-    profile=p;
-    notify();
+    if(epoch!==revision||session?.user?.id!==userId)throw authError('Sign-in changed.');
+    if(!p?.active||!['employee','employer'].includes(p.role))throw authError('This employee ID is inactive. Ask the administrator to enable it.','employee_inactive');
+    const changed=!profile||JSON.stringify(profile)!==JSON.stringify(p);
+    profile=p;restoreState='connected';
+    if(changed)notify();
     return p;
   }
   function normalizeEmployeeId(value){
@@ -77,21 +108,44 @@
       method:'POST',body:{email,password:code},token:false
     });
     if(!response?.access_token||!response?.refresh_token)throw authError('Invalid employee ID or access code.');
-    setSession({...response,expires_at:Math.floor(Date.now()/1000)+Number(response.expires_in||3600)});
+    epoch++;setSession({...response,expires_at:Math.floor(Date.now()/1000)+Number(response.expires_in||3600)});restoreState='restoring';
     profile=null;
     try{return await fetchProfile()}catch(error){
-      setSession(null);profile=null;notify();throw error;
+      if(terminalSessionError(error)){setSession(null);restoreState='signed-out'}else restoreState='retry';profile=null;notify();throw error;
     }
   }
   async function restore(){
+    adoptStored();
     if(!configured||!session)return null;
-    try{await getToken();return await fetchProfile()}
-    catch(error){console.warn('Cloud sign-in needs attention:',error.message);profile=null;notify();return null}
+    if(restorePromise)return restorePromise;
+    const revision=epoch;
+    restorePromise=(async()=>{
+      try{await getToken();return await fetchProfile()}
+      catch(error){
+        if(epoch!==revision)return null;
+        console.warn('Cloud sign-in needs attention:',error.message);
+        if(terminalSessionError(error)){epoch++;setSession(null);profile=null;restoreState='signed-out';notify()}
+        else{restoreState='retry';if(!profile)notify()}
+        return null;
+      }
+    })().finally(()=>restorePromise=null);
+    return restorePromise;
   }
   async function signOut(){
-    if(session){try{await request('/auth/v1/logout',{method:'POST'})}catch{}}
-    setSession(null);profile=null;notify();
+    epoch++;
+    try{await authLock(async()=>{
+      try{if(session)await request('/auth/v1/logout?scope=local',{method:'POST',token:false,headers:{Authorization:'Bearer '+session.access_token}})}catch{}
+      setSession(null);profile=null;restoreState='signed-out';notify();
+    })}finally{setSession(null);profile=null;restoreState='signed-out'}
   }
+  function resumeSession(){if(configured&&session)void restore()}
+  window.addEventListener('online',resumeSession);
+  window.addEventListener('pageshow',resumeSession);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')resumeSession()});
+  window.addEventListener('storage',event=>{
+    if(event.key!==STORAGE&&event.key!==null)return;
+    adoptStored();resumeSession();
+  });
   const q=id=>{if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id)))throw authError('Invalid cloud invoice ID.');return id};
   function requireProfile(){if(!profile?.active)throw authError('Sign in to Steel Rock team sync.')}
   async function listEmployees(){
@@ -184,6 +238,6 @@
   }
   window.SteelRockCloud={
     configured,getToken,signInWithEmployeeId,normalizeEmployeeId,signOut,restore,listInvoices,latestOwnTicketNumber,latestOwnTicketDetails,listEmployees,compareInvoiceDates,getInvoice,saveInvoice,deleteInvoice,normalize,
-    onChange(fn){listeners.push(fn)},get profile(){return profile},get user(){return session?.user||null}
+    onChange(fn){listeners.push(fn)},get profile(){return profile},get user(){return session?.user||null},get restoreState(){return restoreState},get hasSession(){return Boolean(session)}
   };
 })();
