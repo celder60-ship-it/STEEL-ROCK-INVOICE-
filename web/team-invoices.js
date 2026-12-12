@@ -302,15 +302,16 @@
    }
  }
  let openRequest=0;
- async function openTeam(row){
+ async function openTeam(row,requiredOwner=null){
+   if(requiredOwner&&(cloud.user?.id!==requiredOwner||row.created_by!==requiredOwner))return;
    const request=++openRequest;
    if(!(await leaveInvoice()))return;
-   if(request!==openRequest)return;
+   if(request!==openRequest||(requiredOwner&&cloud.user?.id!==requiredOwner))return;
    const pending=db.invoices.find(inv=>inv.cloudSyncPending&&(inv.cloudId===row.id||(!inv.cloudId&&inv.id===row.data?.id&&ownLocal(inv)&&row.created_by===cloud.user?.id)));
-   if(pending){current=structuredClone(pending);window.SteelRockUI?.workspace();render();persist();toast('Opened local changes — cloud upload pending.');return;}
+   if(pending&&(!requiredOwner||belongsToAccount(pending,requiredOwner))){current=structuredClone(pending);window.SteelRockUI?.workspace();render();persist();toast('Opened local changes — cloud upload pending.');return;}
    let latest=row;
    try{latest=await cloud.getInvoice(row.id)}catch(error){tell('Opening last loaded invoice: '+error.message)}
-   if(request!==openRequest)return;
+   if(request!==openRequest||(requiredOwner&&(cloud.user?.id!==requiredOwner||latest.created_by!==requiredOwner)))return;
    if(latest.id!==row.id)throw new Error('Invoice identity did not match your selection.');
    current=cloud.normalize(latest);
    if(!current.id)current.id=latest.id;
@@ -406,6 +407,66 @@
    return JSON.stringify(copy);
  };
  const ownLocal=inv=>inv.cloudId?canEdit(inv):(!inv.autoSaveOwnerId||inv.autoSaveOwnerId===cloud.user?.id)&&(!inv.employeeName||String(inv.employeeName).trim().toLowerCase()===String(cloud.profile?.display_name||'').trim().toLowerCase());
+ // Dashboard Current Ticket is personal, independent of administrator edit permission.
+ function belongsToAccount(inv,owner=cloud.user?.id){
+   if(!inv||!owner||owner!==cloud.user?.id||!cloud.profile?.active)return false;
+   if(inv.cloudId)return inv.cloudOwnerId===owner;
+   if(inv.autoSaveOwnerId)return inv.autoSaveOwnerId===owner;
+   const name=String(cloud.profile.display_name||'').trim().toLowerCase();
+   return Boolean(name&&String(inv.employeeName||'').trim().toLowerCase()===name);
+ }
+ const personalTicketKey=owner=>'steel-rock-current-ticket-v1:'+owner;
+ function rememberOwnTicket(){
+   const owner=cloud.user?.id;
+   if(!belongsToAccount(current,owner)||!meaningful(current))return;
+   try{localStorage.setItem(personalTicketKey(owner),JSON.stringify({id:current.id,cloudId:current.cloudId||null}))}catch(error){console.warn('Current ticket preference unavailable',error)}
+ }
+ function personalTicketMatches(inv,reference){
+   return Boolean(reference&&((reference.cloudId&&inv.cloudId===reference.cloudId)||(reference.id&&inv.id===reference.id)));
+ }
+ function personalTicketTime(inv){return Date.parse(inv.localSavedAt||inv.cloudSyncedAt||inv.date||'')||0}
+ async function openPersonalTicket(){
+   const owner=cloud.user?.id;
+   if(!owner||!cloud.profile?.active){toast('Sign in to open your current ticket.');return}
+   const button=$('homeNew'),dock=$('dockNew');
+   if(button.disabled)return;
+   button.disabled=true;dock.disabled=true;
+   const request=++openRequest;
+   const stillCurrent=()=>request===openRequest&&cloud.user?.id===owner&&cloud.profile?.active;
+   try{
+     if(belongsToAccount(current,owner)&&meaningful(current)){
+       rememberOwnTicket();window.SteelRockUI?.workspace();render();return;
+     }
+     if(!(await leaveInvoice())||!stillCurrent())return;
+     let reference=null;
+     try{reference=JSON.parse(localStorage.getItem(personalTicketKey(owner))||'null')}catch(error){}
+     let shared,online=true;
+     try{shared=await cloud.listInvoices()}catch(error){online=false;shared=teamRows}
+     if(!stillCurrent())return;
+     const ownRows=shared.filter(row=>row.created_by===owner).sort((a,b)=>
+       (Date.parse(b.updated_at||b.created_at)||0)-(Date.parse(a.updated_at||a.created_at)||0)||
+       Number(b.invoice_number||0)-Number(a.invoice_number||0));
+     const local=db.invoices.filter(inv=>belongsToAccount(inv,owner)&&meaningful(inv)&&
+       (!inv.cloudId||!online||ownRows.some(row=>row.id===inv.cloudId)));
+     const preferredLocal=local.find(inv=>personalTicketMatches(inv,reference));
+     const preferredRow=ownRows.find(row=>personalTicketMatches({id:row.data?.id,cloudId:row.id},reference));
+     const newestLocal=local.filter(inv=>!online||!inv.cloudId||inv.cloudSyncPending)
+       .sort((a,b)=>personalTicketTime(b)-personalTicketTime(a)||Number(b.number||0)-Number(a.number||0))[0];
+     const localChoice=preferredLocal&&(!preferredLocal.cloudId||preferredLocal.cloudSyncPending||!online)?preferredLocal:
+       !preferredRow&&!preferredLocal&&newestLocal&&(!ownRows.length||personalTicketTime(newestLocal)>=(Date.parse(ownRows[0].updated_at||ownRows[0].created_at)||0))?newestLocal:null;
+     if(localChoice){
+       current=structuredClone(localChoice);current.business={...db.business,...(current.business||{})};
+       window.SteelRockUI?.workspace();render();persist();lockEditor();return;
+     }
+     const row=preferredRow||ownRows[0];
+     if(row){await openTeam(row,owner);return}
+     if(newestLocal){current=structuredClone(newestLocal);current.business={...db.business,...(current.business||{})};window.SteelRockUI?.workspace();render();persist();lockEditor();return}
+     if(belongsToAccount(current,owner)&&!current.cloudId){window.SteelRockUI?.workspace();render();return}
+     toast(online?'No current ticket for your account. Tap New Invoice to start one.':'Could not load your current ticket. Check your connection.');
+   }catch(error){toast('Could not open your current ticket: '+error.message)}
+   finally{button.disabled=false;dock.disabled=false}
+ }
+ $('homeNew').onclick=openPersonalTicket;
  const savedVersion=inv=>db.invoices.find(i=>i.id===inv.id||(inv.cloudId&&i.cloudId===inv.cloudId));
  function needsSave(inv=current){
    if(deletingTicket||!cloud.profile||!ownLocal(inv)||!meaningful(inv)||!String(inv.number||'').trim())return false;
@@ -503,6 +564,7 @@
    return !needsSave();
  }
  async function leaveInvoice(){
+   rememberOwnTicket();
    clearTimeout(autoTimer);
    if(!cloud.profile||readonly()||!ownLocal(current)||!meaningful(current))return true;
    if(!needsSave()&&!current.cloudSyncPending)return true;
@@ -519,7 +581,7 @@
  }
  window.SteelRockAutoSave={
    flush:flushSave,leave:leaveInvoice,
-   changed(){clearTimeout(autoTimer);if(needsSave()&&fingerprint(current)!==blockedFingerprint)autoTimer=setTimeout(()=>flushSave(false),1800)},
+   changed(){rememberOwnTicket();clearTimeout(autoTimer);if(needsSave()&&fingerprint(current)!==blockedFingerprint)autoTimer=setTimeout(()=>flushSave(false),1800)},
    stash(){if(needsSave())stash(current)}
  };
  $('save').onclick=()=>flushSave(true);
