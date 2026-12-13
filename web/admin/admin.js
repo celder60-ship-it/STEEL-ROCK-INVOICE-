@@ -205,5 +205,15 @@
   $('refreshSummary').onclick=()=>refreshSummary()
     .catch(err=>{$('invoiceSummaryNote').textContent='Unable to load company totals: '+err.message;});
   $('adminSignOut').onclick=async()=>{await cloud.signOut();location.href='../';};
+  let refreshingCompany=false;
+  async function refreshVisibleSummary(){
+    if(refreshingCompany||cloud?.profile?.role!=='employer'||!cloud.profile.active||$('adminArea').hidden||document.visibilityState!=='visible'||navigator.onLine===false)return;
+    refreshingCompany=true;
+    try{await refreshSummary()}catch(err){$('invoiceSummaryNote').textContent='Could not refresh company totals: '+err.message}finally{refreshingCompany=false}
+  }
+  window.addEventListener('focus',refreshVisibleSummary);
+  window.addEventListener('online',refreshVisibleSummary);
+  document.addEventListener('visibilitychange',refreshVisibleSummary);
+  setInterval(refreshVisibleSummary,15000);
   openAdmin();
 })();
