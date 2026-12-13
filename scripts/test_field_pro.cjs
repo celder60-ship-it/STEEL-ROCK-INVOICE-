@@ -42,7 +42,10 @@ async function run(browser,profile){
    const headers={'access-control-allow-origin':'*','access-control-allow-headers':'authorization,apikey,content-type,prefer','access-control-allow-methods':'GET,POST,PATCH,DELETE,OPTIONS'};
    if(method==='OPTIONS')return route.fulfill({status:204,headers});
    let response,status=200;
-   if(url.pathname==='/auth/v1/token')response={access_token:'qa-access',refresh_token:'qa-refresh',expires_in:3600,user:{id:uid}};
+   if(url.pathname==='/rest/v1/rpc/fip_installation_identity')response={product:'field-invoice-pro',schema_version:2};
+   else if(url.pathname==='/rest/v1/rpc/fip_deletion_requests')response=[];
+   else if(url.pathname==='/rest/v1/rpc/fip_request_account_deletion')response=null;
+   else if(url.pathname==='/auth/v1/token')response={access_token:'qa-access',refresh_token:'qa-refresh',expires_in:3600,user:{id:uid}};
    else if(url.pathname==='/rest/v1/fip_profiles')response=[{user_id:uid,auth_user_id:uid,display_name:name,role:admin?'employer':'employee',is_owner:admin,active:true,ticket_start:9001,next_ticket_number:numberCounter}];
    else if(url.pathname==='/rest/v1/fip_company')response=[{business:local.business}];
    else if(url.pathname==='/rest/v1/rpc/fip_members')response=[{display_name:name,email:'owner@example.com',role:'employer',active:true,is_owner:true,claimed:true,ticket_start:9001}];
@@ -111,6 +114,15 @@ const matrix={
  webkit:[{device:'iPhone 13',standalone:true}],
  firefox:[{device:'Desktop Firefox',desktop:true,admin:true}]
 };
+async function wrongProject(browser){
+ const context=await browser.newContext({serviceWorkers:'block'});
+ let authCalls=0;
+ try{
+  await context.addInitScript(()=>localStorage.setItem('field-invoice-pro-connection-v1',JSON.stringify({url:'https://unrelated-qa.supabase.co',publishableKey:'sb_publishable_mock_test_only'})));
+  await context.route('https://**/*',route=>{if(route.request().url().includes('/auth/'))authCalls++;return route.fulfill({status:404,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'authorization,apikey,content-type'},contentType:'application/json',body:'{"message":"Not a Field Invoice Pro installation"}'})});
+  const p=await context.newPage();await p.goto('http://127.0.0.1:'+server.address().port+'/');await p.locator('#teamEmployeeId').fill('owner@example.com');await p.locator('#teamAccessCode').fill('mock-test-password');await p.locator('#teamLogin button[type=submit]').click();await p.waitForFunction(()=>document.querySelector('#loginStatus')?.textContent.includes('verification failed'));assert.equal(authCalls,0);console.log('PASS wrong project rejected before credentials transmitted');
+ }finally{await context.close()}
+}
 async function setupWizard(browser){
  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
  const p=await context.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));
@@ -122,4 +134,4 @@ async function setupWizard(browser){
   await p.screenshot({path:'export-test/'+engine+'-setup.png',fullPage:true});assert.equal(errors.length,0,errors.join(';'));console.log('PASS '+engine+' company setup wizard; rejects secret keys; generates owner-scoped installer; escapes SQL literals');
  }finally{await context.close()}
 }
-(async()=>{fs.mkdirSync('export-test',{recursive:true});await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;let failed=0;try{browser=await ({chromium,webkit,firefox})[engine].launch();try{await setupWizard(browser)}catch(e){failed++;console.error('FAIL setup: '+e.stack)}for(const profile of matrix[engine]){try{await run(browser,profile)}catch(e){failed++;console.error('FAIL '+profile.device+': '+e.stack)}}}finally{await browser?.close();server.close()}if(failed)process.exitCode=1})().catch(e=>{console.error(e);process.exitCode=1});
+(async()=>{fs.mkdirSync('export-test',{recursive:true});await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;let failed=0;try{browser=await ({chromium,webkit,firefox})[engine].launch();try{await setupWizard(browser);await wrongProject(browser)}catch(e){failed++;console.error('FAIL setup: '+e.stack)}for(const profile of matrix[engine]){try{await run(browser,profile)}catch(e){failed++;console.error('FAIL '+profile.device+': '+e.stack)}}}finally{await browser?.close();server.close()}if(failed)process.exitCode=1})().catch(e=>{console.error(e);process.exitCode=1});
