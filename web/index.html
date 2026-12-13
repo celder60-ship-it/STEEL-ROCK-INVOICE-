@@ -333,7 +333,7 @@ if(navigator.standalone===true&&(/iPhone|iPod|iPad/.test(navigator.userAgent)||(
   <button id="dockShareImage" type="button" class="dock-editor">Share Image</button>
   <button id="dockEditorMenu" type="button" class="dock-editor">Print menu</button>
 </nav><button id="floatingNextInvoice" type="button" aria-label="Create next invoice">＋ Next Invoice</button><div class="shell"><aside id="appAside" aria-label="Invoice menu"><div class="drawer-top"><div class="drawer-account"><small>SIGNED IN AS</small><strong id="drawerIdentity">Employee</strong><span id="menuInvoiceCount" aria-live="polite">Loading invoice count…</span></div><button id="menuClose" type="button" aria-label="Close menu">Close ✕</button></div>
-<nav class="drawer-shortcuts" aria-label="Invoice navigation"><button id="menuHome" type="button">Dashboard</button><button id="menuMine" type="button">My invoices folder</button><button class="primary" id="new" type="button">＋ New invoice</button><button id="newPrevious" type="button">＋ Next Invoice</button></nav>
+<nav class="drawer-shortcuts" aria-label="Invoice navigation"><button id="menuHome" type="button">Dashboard</button><button id="menuMine" type="button">My invoices folder</button><button class="primary" id="new" type="button">＋ Blank invoice</button><button id="newPrevious" type="button" title="Copy your previous ticket details">＋ Next Invoice</button></nav>
 <details id="menuTemplates" class="menu-section"><summary>Job templates</summary>
  <div class="template-controls">
   <label for="templateChoice">Saved templates<select id="templateChoice" aria-label="Choose job template"><option value="">Select a template</option></select></label>
@@ -544,28 +544,42 @@ $('#backup').onclick=()=>{db.draft=current;const a=document.createElement('a');a
 function validInvoice(i){return i&&typeof i.id==='string'&&i.business&&typeof i.business==='object'&&typeof i.number==='string'&&Array.isArray(i.rows)&&i.rows.every(r=>r&&['qty','description','price','unit'].every(k=>['string','number'].includes(typeof r[k])))&&['gst','pst'].every(k=>Number.isFinite(Number(i[k]))&&Number(i[k])>=0&&Number(i[k])<=100)}
 $('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.business||!Array.isArray(d.invoices)||!d.invoices.every(validInvoice)||(d.draft&&!validInvoice(d.draft)))throw Error();if(!confirm('Replace this device’s invoices with this backup? Export the current data first if you need to keep it.'))return;db=d;current=db.draft||fresh();render();persist();toast('Backup restored')}catch(e){toast('Invalid backup. Choose a Field Invoice JSON backup.')}finally{$('#file').value=''}};render();
 
-function latestDescriptionSource(sharedRows,ownerId,ownerName){
+function isOwnTicketSource(inv,ownerId,ownerName){
+ if(!inv||!ownerId)return false;
+ if(inv.pendingEditorId&&inv.pendingEditorId!==ownerId)return false;
+ if(inv.cloudId)return inv.cloudOwnerId===ownerId;
+ if(inv.autoSaveOwnerId)return inv.autoSaveOwnerId===ownerId;
+ const name=String(ownerName||'').trim().toLowerCase();
+ return Boolean(name&&String(inv.employeeName||'').trim().toLowerCase()===name);
+}
+function hasTicketDescription(inv){
+ return Array.isArray(inv?.rows)&&inv.rows.some(r=>r&&!isFuelRow(r)&&String(r.description??'').trim());
+}
+function latestDescriptionSource(sharedRows,ownerId,ownerName,includePending=false){
  const candidates=new Map();
- const valid=inv=>Array.isArray(inv?.rows)&&inv.rows.some(r=>String(r?.description??'').trim()&&!isFuelRow(r));
- const add=(inv,stamp)=>{
-   if(!valid(inv))return;
+ const add=(inv,stamp,prefer=false)=>{
+   if(!hasTicketDescription(inv)||!isOwnTicketSource(inv,ownerId,ownerName))return;
    const key=inv.cloudId||inv.id;
    const time=Date.parse(stamp||inv.date||'')||0;
    const previous=candidates.get(key);
-   if(!previous||time>=previous.time)candidates.set(key,{inv,time});
+   if(!previous||prefer||(!previous.prefer&&time>=previous.time))candidates.set(key,{inv,time,prefer});
  };
  for(const row of sharedRows||[]){
    if(row.created_by!==ownerId)continue;
-   const inv=window.SteelRockCloud.normalize(row);
-   add(inv,row.updated_at||row.created_at);
+   add(window.SteelRockCloud.normalize(row),row.updated_at||row.created_at);
  }
  for(const inv of db.invoices){
-   if(inv.cloudSyncPending)continue;
-   if(inv.cloudId?inv.cloudOwnerId!==ownerId:inv.autoSaveOwnerId?inv.autoSaveOwnerId!==ownerId:String(inv.employeeName||'').trim().toLowerCase()!==String(ownerName||'').trim().toLowerCase())continue;
-   if(inv.cloudId&&candidates.has(inv.cloudId))continue;
-   add(inv,inv.cloudSyncedAt||inv.localSavedAt||inv.date);
+   if(!isOwnTicketSource(inv,ownerId,ownerName)||(!includePending&&inv.cloudSyncPending))continue;
+   if(inv.cloudId&&candidates.has(inv.cloudId)&&!inv.cloudSyncPending)continue;
+   add(inv,inv.localSavedAt||inv.cloudSyncedAt||inv.date,Boolean(inv.cloudSyncPending));
  }
  return [...candidates.values()].sort((a,b)=>b.time-a.time||Number(b.inv.number||0)-Number(a.inv.number||0))[0]?.inv||null;
+}
+function selectNextTicketSource(openTicket,sharedRows,ownerId,ownerName){
+ // Next Invoice continues the ticket the employee is actually working on.
+ // A background upload or a more recently edited older invoice must not replace it.
+ if(isOwnTicketSource(openTicket,ownerId,ownerName)&&hasTicketDescription(openTicket))return openTicket;
+ return latestDescriptionSource(sharedRows,ownerId,ownerName,true);
 }
 function localTicketDate(now=new Date()){
  return String(now.getFullYear()).padStart(4,'0')+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
@@ -584,11 +598,12 @@ function buildPreviousTicketDraft(source,sharedRows,employeeName){
  draft.manualTicketNumber=true;
  draft.autoTicketNumber=true;
  draft.employeeName=employeeName;
- draft.soldBy=employeeName;
+ draft.soldBy=String(source.soldBy||source.invoiceDisplayName||employeeName);
+ if(source.invoiceDisplayName)draft.invoiceDisplayName=String(source.invoiceDisplayName);
  draft.autoSaveOwnerId=window.SteelRockCloud?.user?.id;
  // Reuse job and customer details, not the previous ticket identity, old date or quantities.
  draft.business={...draft.business,...(source.business||{})};
- for(const field of ['customer','address','contact','location','terms'])draft[field]=String(source[field]??'');
+ for(const field of ['customer','address','contact','location','po','terms','fob','via'])draft[field]=String(source[field]??'');
  draft.rows=Array.from({length:Math.max(18,source.rows.length)},(_,i)=>{
    const old=source.rows[i],row=blankRow();
    if(!old)return row;
@@ -609,16 +624,22 @@ async function newFromPreviousTicket(){
  creatingPrevious=true;
  const buttons=[$('#newPrevious'),$('#floatingNextInvoice')];buttons.forEach(b=>b.disabled=true);
  try{
+   const account=cloud.user?.id,employeeName=cloud.profile.display_name;
+   const before=structuredClone(current);
    if(window.SteelRockAutoSave&&!(await window.SteelRockAutoSave.leave()))return;
+   if(!cloud.profile?.active||cloud.user?.id!==account)return;
+   // Use the post-save number if available, but preserve the working content.
+   const openTicket=current.id===before.id&&hasTicketDescription(current)?structuredClone(current):before;
    let shared=[];try{shared=await cloud.listInvoices()}catch(error){console.warn('Using local invoice history',error)}
-   const ownCurrent=current.cloudId?current.cloudOwnerId===cloud.user?.id:current.autoSaveOwnerId?current.autoSaveOwnerId===cloud.user?.id:String(current.employeeName||'').trim().toLowerCase()===String(cloud.profile.display_name||'').trim().toLowerCase();
-   const source=ownCurrent&&current.cloudSyncPending&&current.rows?.some(r=>!isFuelRow(r)&&String(r.description||'').trim())?current:latestDescriptionSource(shared,cloud.user?.id,cloud.profile.display_name);
-   if(!source){toast('No previous saved invoice with job descriptions found.');return}
-   if(!confirm('Create a new invoice from ticket '+source.number+'? Your current invoice is saved automatically.'))return;
-   current=buildPreviousTicketDraft(source,shared,cloud.profile.display_name);
+   if(!cloud.profile?.active||cloud.user?.id!==account)return;
+   const source=selectNextTicketSource(openTicket,shared,account,employeeName);
+   if(!source){toast('No previous invoice with job descriptions found for your account. Open your previous ticket and tap Next Invoice. No new invoice was created.');return}
+   if(!confirm('Continue ticket '+source.number+(source.customer?' — '+source.customer:'')+(source.location?' / '+source.location:'')+'? Copy all job details, descriptions, rates and units. Quantities will be blank for the new ticket.'))return;
+   if(!cloud.profile?.active||cloud.user?.id!==account)return;
+   current=buildPreviousTicketDraft(source,shared,employeeName);
    window.SteelRockUI?.workspace();
    render();persist();
-   toast('New ticket '+current.number+' created from '+source.number+'. Descriptions, rates and site details copied. Review and save.');
+   toast('New ticket '+current.number+' copied from '+source.number+'. Job details, descriptions, rates and units retained. Enter new quantities.');
  }catch(error){toast('Could not create invoice: '+error.message)}
  finally{creatingPrevious=false;buttons.forEach(b=>b.disabled=false)}
 }
