@@ -1,0 +1,5 @@
+const fs=require('node:fs'),path=require('node:path');const here=__dirname;const source=process.env.FIELD_PRO_WEB_SOURCE||path.join(here,'..','web','field-pro');const dest=path.join(here,'www');
+const expected=['index.html','setup.html','setup.css','setup.js','cloud-config.js','cloud-auth.js','team-invoices.js','invoice-export.js','schema.sql','privacy.html','icon.svg','manifest.webmanifest','sw.js','admin/index.html','admin/admin.js','README.md'];
+fs.rmSync(dest,{recursive:true,force:true});fs.mkdirSync(dest,{recursive:true});
+for(const file of expected){const input=path.join(source,file),output=path.join(dest,file);if(!fs.existsSync(input))throw Error('Missing commercial asset: '+file);fs.mkdirSync(path.dirname(output),{recursive:true});fs.copyFileSync(input,output)}
+const config=JSON.parse(fs.readFileSync(path.join(here,'capacitor.config.json'),'utf8'));if(config.server?.url||config.appId!=='com.fieldinvoicepro.app')throw Error('Native shell must use bundled assets and distinct identity');console.log('Packaged '+expected.length+' commercial-only files. No original app assets or remote app URL.');
