@@ -1,0 +1,30 @@
+name: Cross-platform compatibility QA
+on:
+  push:
+    branches: ['qa/cross-platform-v76']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit, firefox]
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    env:
+      QA_ENGINE: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: node scripts/test_cross_platform.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-${{ matrix.engine }}-screenshots
+          path: iphone-test/
