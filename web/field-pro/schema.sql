@@ -2,6 +2,7 @@
 -- This installer fails rather than reuses existing product tables.
 -- Never run against Steel Rock's live project. Configure Auth email verification first.
 begin;
+do $ begin if to_regclass('public.steel_rock_invoices') is not null then raise exception 'Use a new independent project, not an existing Steel Rock database';end if;end $;
 create schema fip_private;
 revoke all on schema fip_private from public,anon,authenticated;
 create sequence fip_private.employee_start start with 10000 increment by 10000 minvalue 10000 maxvalue 9000000000;
