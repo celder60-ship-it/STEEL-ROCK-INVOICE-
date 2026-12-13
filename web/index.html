@@ -611,6 +611,8 @@ function buildPreviousTicketDraft(source,sharedRows,employeeName){
    row.price=String(old.price??'');row.unit=String(old.unit??'');
    if(isFuelRow(old)){
      row.formula='fuelPct';row.fuelPercent=fuelRate(old);row.qty='1';
+   }else if(combinedHotelRate(row.description)!==null||/^\s*hotel\b(?:\s*(?:@|accommodation|room|night|$))/i.test(row.description)||(/\bhotel\b/i.test(row.description)&&/^nights?$/i.test(row.unit.trim()))){
+     row.qty='1';
    }
    return row;
  });
@@ -634,12 +636,12 @@ async function newFromPreviousTicket(){
    if(!cloud.profile?.active||cloud.user?.id!==account)return;
    const source=selectNextTicketSource(openTicket,shared,account,employeeName);
    if(!source){toast('No previous invoice with job descriptions found for your account. Open your previous ticket and tap Next Invoice. No new invoice was created.');return}
-   if(!confirm('Continue ticket '+source.number+(source.customer?' — '+source.customer:'')+(source.location?' / '+source.location:'')+'? Copy all job details, descriptions, rates and units. Quantities will be blank for the new ticket.'))return;
+   if(!confirm('Continue ticket '+source.number+(source.customer?' — '+source.customer:'')+(source.location?' / '+source.location:'')+'? Copy all job details, descriptions, rates and units. Hotel and fuel quantities default to 1; other quantities will be blank.'))return;
    if(!cloud.profile?.active||cloud.user?.id!==account)return;
    current=buildPreviousTicketDraft(source,shared,employeeName);
    window.SteelRockUI?.workspace();
    render();persist();
-   toast('New ticket '+current.number+' copied from '+source.number+'. Job details, descriptions, rates and units retained. Enter new quantities.');
+   toast('New ticket '+current.number+' copied from '+source.number+'. Job details retained. Hotel quantity set to 1. Enter other quantities.');
  }catch(error){toast('Could not create invoice: '+error.message)}
  finally{creatingPrevious=false;buttons.forEach(b=>b.disabled=false)}
 }
