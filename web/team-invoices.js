@@ -9,6 +9,7 @@
  const $=id=>document.getElementById(id);
  const status=$('teamStatus'),list=$('teamList');
  let teamRows=[],linkedEmployees=[],selectedEmployee=null,busy=false;
+ let lastLibraryRefresh=0,libraryLoading=false,libraryError='',libraryRevision=0;
  let selectingTicket=false,selectedTicketId=null;
  let selectingPDF=false,selectedPDFIds=new Set(),pdfBusy=false,visiblePDFRows=[];
  const mine=inv=>Boolean(cloud.profile&&cloud.user?.id&&inv.cloudOwnerId===cloud.user.id);
@@ -41,7 +42,7 @@
    const active=Boolean(cloud.profile?.active);
    const account=active?cloud.user?.id:null;
    const switched=lastAccount!==account;
-   if(switched){lastAccount=account;openRequest++;refreshRequest++;teamRows=[];linkedEmployees=[];selectedEmployee=null;selectingTicket=false;selectedTicketId=null;selectingPDF=false;selectedPDFIds.clear();list.replaceChildren();$('teamEmployeeBubbles').replaceChildren();}
+   if(switched){lastAccount=account;openRequest++;refreshRequest++;libraryLoading=false;lastLibraryRefresh=0;libraryError='';teamRows=[];linkedEmployees=[];selectedEmployee=null;selectingTicket=false;selectedTicketId=null;selectingPDF=false;selectedPDFIds.clear();list.replaceChildren();$('teamEmployeeBubbles').replaceChildren();}
    const recovering=!active&&cloud.hasSession&&['retry','restoring'].includes(cloud.restoreState);
    const recovered=active&&waitingForSession;
    waitingForSession=recovering;
@@ -212,7 +213,8 @@
    };
    const financial=document.querySelector('.dashboard-revenue');
    if(financial)financial.hidden=!isAdmin();
-   const teamInvoices=[...teamRows.map(row=>row.data),...localOnly];
+   // Company totals reflect all uploaded invoices, not a device-specific partial total.
+   const teamInvoices=[...new Map(teamRows.map(row=>[row.id,row.data])).values()];
    const teamMonth=teamInvoices.filter(invoice=>String(invoice?.date||'').slice(0,7)===currentMonth);
    const allMoney=isAdmin()?moneySum(teamInvoices):{cents:0,missing:0};
    const monthMoney=isAdmin()?moneySum(teamMonth):{cents:0,missing:0};
@@ -221,15 +223,16 @@
    set('myInvoiceTotal',ownInvoices.length);
    set('mySharedTotal',ownShared.length);
    set('myMonthTotal',thisMonth.length);
-   set('myInvoicedTotal',!isAdmin()||allMoney.missing?'—':cad(allMoney.cents));
-   set('myMonthInvoiced',!isAdmin()||monthMoney.missing?'—':cad(monthMoney.cents));
+   set('myInvoicedTotal',!isAdmin()||!lastLibraryRefresh||allMoney.missing?'—':cad(allMoney.cents));
+   set('myMonthInvoiced',!isAdmin()||!lastLibraryRefresh||monthMoney.missing?'—':cad(monthMoney.cents));
    const warning=allMoney.missing?
      allMoney.missing+' invoice'+(allMoney.missing===1?'':'s')+' missing valid line items: amount totals unavailable.':
      '';
-   set('dashboardStatus',(localOnly.length?
-     localOnly.length+' local-only invoice'+(localOnly.length===1?'':'s')+' included. ':'')+
-     warning+(warning?' ':'')+
-     (isAdmin()?'Team invoiced amounts are before GST, not payment received or take-home earnings. Unsaved drafts excluded.':'Your saved invoice counts. Financial summaries are administrator-only.'));
+   const pending=db.invoices.filter(i=>ownLocal(i)&&(!i.cloudId||i.cloudSyncPending)).length;
+   const state=libraryLoading?'Refreshing company totals… ':libraryError?'Could not refresh: '+libraryError+'. ':'';
+   const stamp=lastLibraryRefresh?'Last synced '+new Date(lastLibraryRefresh).toLocaleTimeString()+'. ':'Not yet synced. ';
+   set('dashboardStatus',isAdmin()?state+stamp+teamInvoices.length+' uploaded company invoices included. '+(pending?pending+' local invoice(s) or changes waiting to upload. ':'')+warning+' Before GST; invoiced revenue, not payments received.':'Your saved invoice counts. Financial summaries are administrator-only.');
+   const refreshButton=$('refreshCompanyTotals');if(refreshButton){refreshButton.hidden=!isAdmin();refreshButton.disabled=libraryLoading;refreshButton.textContent=libraryLoading?'Refreshing…':'Refresh company totals';}
  }
  window.SteelRockDashboard={refresh:updateDashboard};
  function syncTicketSelection(visible){
@@ -398,25 +401,31 @@
    }
  }
  let refreshRequest=0;
- async function refresh(){
-   if(!cloud.profile?.active)return;
+ async function refresh({quiet=false}={}){
+   if(!cloud.profile?.active||libraryLoading)return;
+   libraryLoading=true;libraryError='';
+   const revision=libraryRevision;
+   updateDashboard();
    const request=++refreshRequest,account=cloud.user?.id;
    const stillCurrent=()=>request===refreshRequest&&cloud.profile?.active&&cloud.user?.id===account;
-   tell('Loading employees and shared invoices…');
+   if(!quiet)tell('Loading employees and shared invoices…');
    try{
      const [invoices,employees]=await Promise.allSettled([
        cloud.listInvoices(),cloud.listEmployees()
      ]);
      if(!stillCurrent())return;
      if(invoices.status!=='fulfilled')throw invoices.reason;
+     if(revision!==libraryRevision)return;
      teamRows=invoices.value.filter(row=>isAdmin()||row.created_by===account);
+     lastLibraryRefresh=Date.now();libraryError='';
      linkedEmployees=employees.status==='fulfilled'?employees.value:[];
      reconcileSavedInvoiceNumbers();
      showTeam();
-     tell(employees.status==='fulfilled'?
+     if(!quiet)tell(employees.status==='fulfilled'?
        'Employees and invoices updated · '+new Date().toLocaleTimeString():
        'Invoices updated. Linked employee names could not be loaded; showing saved invoice creators.');
-   }catch(error){if(!stillCurrent())return;$('menuInvoiceCount').textContent='Invoice count unavailable';tell('Could not refresh shared invoices: '+error.message);console.error(error)}
+   }catch(error){if(!stillCurrent())return;libraryError=error.message||'Connection unavailable';if(!quiet){$('menuInvoiceCount').textContent='Invoice count unavailable';tell('Could not refresh shared invoices: '+libraryError)}console.error(error)}
+   finally{if(stillCurrent()){libraryLoading=false;updateDashboard()}}
  }
  const oldSave=$('save').onclick;
  let savePromise=null,autoTimer=null,lastLocalSaveOk=true,blockedFingerprint=null,deletingTicket=false;
@@ -590,7 +599,7 @@
        if(same){current=synced;const field=document.querySelector('[data-f="number"]');if(field)field.value=current.number;}
      }
      const rowAt=teamRows.findIndex(i=>i.id===row.id);
-     if(rowAt>=0)teamRows[rowAt]=row;else teamRows.unshift(row);
+     libraryRevision++;if(rowAt>=0)teamRows[rowAt]=row;else teamRows.unshift(row);
      try{persist();savedList();showTeam()}catch(error){console.error(error)}
      const message=changed?'New changes pending autosave':'Saved to team library · Invoice '+row.invoice_number;
      tell(message);if(same)editorStatus.textContent=message;
@@ -707,7 +716,7 @@
      if(savePromise)await savePromise;
      const latest=teamRows.find(r=>r.id===row.id)||row;
      await cloud.deleteInvoice(row.id,latest.version);
-     teamRows=teamRows.filter(r=>r.id!==row.id);
+     libraryRevision++;teamRows=teamRows.filter(r=>r.id!==row.id);
      const matches=inv=>inv.cloudId===row.id||Boolean(row.data?.id&&inv.id===row.data.id&&(!inv.cloudId||inv.cloudId===row.id)&&ownLocal(inv));
      db.invoices=db.invoices.filter(i=>!matches(i));
      if(matches(current)){current=fresh();current.employeeName=cloud.profile.display_name;blockedFingerprint=null;render();}
@@ -843,7 +852,15 @@
    current.business={...db.business,...(current.business||{})};window.SteelRockUI?.workspace();render();persist();lockEditor();
  };
  window.SteelRockCancelSelection=()=>{selectingTicket=false;selectedTicketId=null;if(!pdfBusy){selectingPDF=false;selectedPDFIds.clear()}if(cloud.profile)showTeam()};
- $('teamRefresh').onclick=refresh;
+ $('teamRefresh').onclick=()=>refresh();
+ $('refreshCompanyTotals').onclick=()=>refresh();
+ const refreshVisibleCompany=()=>{if(isAdmin()&&navigator.onLine!==false&&document.visibilityState==='visible'&&document.body.classList.contains('view-home'))void refresh({quiet:true})};
+ window.addEventListener('pageshow',refreshVisibleCompany);
+ window.addEventListener('focus',refreshVisibleCompany);
+ window.addEventListener('online',refreshVisibleCompany);
+ document.addEventListener('visibilitychange',refreshVisibleCompany);
+ setInterval(refreshVisibleCompany,15000);
+ window.SteelRockDashboard.refreshOnline=refreshVisibleCompany;
  $('teamSearch').oninput=()=>{selectedTicketId=null;showTeam()};
  for(const id of ['teamDateFrom','teamDateTo'])$(id).onchange=()=>{selectedTicketId=null;showTeam()};
  $('teamClearFilters').onclick=()=>{$('teamSearch').value='';$('teamDateFrom').value='';$('teamDateTo').value='';selectedTicketId=null;showTeam()};
@@ -912,7 +929,7 @@
              if(index>=0)db.invoices[index]=synced;else db.invoices.unshift(synced);
              if(current.id===id){current=structuredClone(synced);render()}
            }
-           const rowAt=teamRows.findIndex(i=>i.id===row.id);if(rowAt>=0)teamRows[rowAt]=row;else teamRows.unshift(row);
+           const rowAt=teamRows.findIndex(i=>i.id===row.id);libraryRevision++;if(rowAt>=0)teamRows[rowAt]=row;else teamRows.unshift(row);
            uploadBackoff.delete(id);done++;persist();savedList();showTeam();return true;
          }catch(error){
            if(!stillCurrent())return false;
