@@ -1,6 +1,10 @@
 (function(){
  const KEY='field-invoice-pro-connection-v1';
+ const retiredHost=location.hostname==='celder60-ship-it.github.io';
+ if(retiredHost){document.addEventListener('DOMContentLoaded',()=>{document.body.replaceChildren();const msg=document.createElement('p');msg.textContent='This product must be deployed to its own HTTPS origin. Use its standalone package.';document.body.append(msg)})}
+
  function valid(url,key){
+   if(retiredHost)return false;
    if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)||url.includes('snubtbbtvrxkpqxzydva'))return false;
    if(/^sb_publishable_[A-Za-z0-9_-]{10,}$/.test(key))return true;
    try{const parts=key.split('.');if(parts.length!==3)return false;const payload=JSON.parse(atob(parts[1].replace(/-/g,'+').replace(/_/g,'/')));return payload.role==='anon'}catch{return false}
