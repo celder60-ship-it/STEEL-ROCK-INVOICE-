@@ -432,7 +432,7 @@ function applyAppearance(){
   if(addFuel)addFuel.textContent='＋ Add '+preferences.fuelPercent+'% fuel line';
 }
 function loadEmployeePreferences(userId){
-  preferences={...prefDefaults};
+  preferences={...prefDefaults,fuelPercent:bounded(db.business.fuelRate,0,100,15),hotelNightlyRate:bounded(db.business.hotelRate,0,100000,150)};
   if(userId){
     try{
       const stored=JSON.parse(localStorage.getItem(window.FieldProConfig.prefix+'preferences:'+userId)||'null');
@@ -604,7 +604,7 @@ function checkOnePage(){
 }
 $('#print').onclick=()=>{resize();document.title='Invoice-'+(current.number||'draft');window.print()};let beforeBlank=null;$('#blank').onclick=()=>{beforeBlank=current;current=fresh();current.business={...beforeBlank.business};current.number='';current.gst=bounded(current.business?.gstRate,0,100,5);current.pst=0;render();$$('.totals strong,.totals div>span:last-child:not(:first-child)').forEach(e=>{if(!e.querySelector('input'))e.textContent=''});window.addEventListener('afterprint',()=>{if(beforeBlank){current=beforeBlank;beforeBlank=null;render()}},{once:true});window.print()};
 $('#settings').onclick=()=>{if(window.SteelRockCloud?.profile?.role==='employer')location.href='./admin/';else toast('Company details are managed by your administrator.')};$('#cancel').onclick=()=>$('#business').close();$('#businessform').onsubmit=e=>e.preventDefault();
-$('#backup').onclick=()=>{db.draft=current;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download='Steel-Rock-Invoices-Backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};$('#restore').onclick=()=>$('#file').click();
+$('#backup').onclick=()=>{db.draft=current;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download='Field-Invoice-Pro-Backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};$('#restore').onclick=()=>$('#file').click();
 function validInvoice(i){return i&&typeof i.id==='string'&&i.business&&typeof i.business==='object'&&typeof i.number==='string'&&Array.isArray(i.rows)&&i.rows.every(r=>r&&['qty','description','price','unit'].every(k=>['string','number'].includes(typeof r[k])))&&['gst','pst'].every(k=>Number.isFinite(Number(i[k]))&&Number(i[k])>=0&&Number(i[k])<=100)}
 $('#file').onchange=async e=>{toast('Backup imports require administrator-assisted validation in this edition.');e.target.value='';return;const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.business||!Array.isArray(d.invoices)||!d.invoices.every(validInvoice)||(d.draft&&!validInvoice(d.draft)))throw Error();if(!confirm('Replace this device’s invoices with this backup? Export the current data first if you need to keep it.'))return;db=d;current=db.draft||fresh();render();persist();toast('Backup restored')}catch(e){toast('Invalid backup. Choose a Field Invoice JSON backup.')}finally{$('#file').value=''}};render();
 
@@ -764,7 +764,7 @@ $('#undo-description').onclick=()=>{
 };
 if(!db.descriptionImport03535)db.descriptionImport03535=true;render();
 
-if(!db.fuel15Migration){current.rows.forEach((r,i)=>{if(i>0&&/fuel.*15\s*%/i.test(r.description))r.formula='fuel15'});db.fuel15Migration=true;render();persist()}
+
 
 // Saved job templates are scoped to the signed-in employee and this browser.
 // Never copy the customer's details, invoice number, date or cloud record ID.
@@ -882,7 +882,7 @@ if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostn
  q('menuDuplicate').onclick=()=>{closeMenu();q('duplicate').click()};
  q('menuDelete').onclick=()=>{if(q('delete').disabled){toast('This invoice cannot be deleted by this account.');return}closeMenu();q('delete').click()};
  q('new').addEventListener('click',workspace);
- for(const id of ['homeTimesheet','administratorLink'])q(id).addEventListener('click',async e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();const href=q(id).href;if(!window.SteelRockAutoSave||await window.SteelRockAutoSave.leave())location.href=href;});
+ for(const id of ['administratorLink'])q(id).addEventListener('click',async e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();const href=q(id).href;if(!window.SteelRockAutoSave||await window.SteelRockAutoSave.leave())location.href=href;});
  window.SteelRockUI={setAuthenticated(active,name){
    body.classList.remove('auth-pending');body.classList.toggle('logged-in',Boolean(active));q('administratorLink').hidden=!(active&&window.SteelRockCloud?.profile?.role==='employer');q('homeEmployees').hidden=q('administratorLink').hidden;document.querySelector('.dashboard-revenue').hidden=q('administratorLink').hidden;
    if(!active){window.SteelRockPreferences?.syncEmployee(null);window.SteelRockTemplates?.refresh(null);q('menuInvoiceCount').textContent='Sign in to see invoices';for(const id of ['myInvoiceTotal','mySharedTotal','myMonthTotal','myInvoicedTotal','myMonthInvoiced'])q(id).textContent='—';q('dashboardStatus').textContent='Sign in to see your saved invoice counts.';home();return}
