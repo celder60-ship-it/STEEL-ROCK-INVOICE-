@@ -10,7 +10,7 @@
  const status=$('teamStatus'),list=$('teamList');
  let teamRows=[],linkedEmployees=[],selectedEmployee=null,busy=false;
  let lastLibraryRefresh=0,libraryLoading=false,libraryError='',libraryRevision=0;
- let selectingTicket=false,selectedTicketId=null;
+ let selectingTicket=false,selectedTicketIds=new Set(),visibleDeleteRows=[];
  let selectingPDF=false,selectedPDFIds=new Set(),pdfBusy=false,visiblePDFRows=[];
  const mine=inv=>Boolean(cloud.profile&&cloud.user?.id&&inv.cloudOwnerId===cloud.user.id);
  const isAdmin=()=>cloud.profile?.active===true&&cloud.profile.role==='employer';
@@ -42,7 +42,7 @@
    const active=Boolean(cloud.profile?.active);
    const account=active?cloud.user?.id:null;
    const switched=lastAccount!==account;
-   if(switched){lastAccount=account;openRequest++;refreshRequest++;libraryLoading=false;lastLibraryRefresh=0;libraryError='';teamRows=[];linkedEmployees=[];selectedEmployee=null;selectingTicket=false;selectedTicketId=null;selectingPDF=false;selectedPDFIds.clear();list.replaceChildren();$('teamEmployeeBubbles').replaceChildren();}
+   if(switched){lastAccount=account;openRequest++;refreshRequest++;libraryLoading=false;lastLibraryRefresh=0;libraryError='';teamRows=[];linkedEmployees=[];selectedEmployee=null;selectingTicket=false;selectedTicketIds.clear();selectingPDF=false;selectedPDFIds.clear();list.replaceChildren();$('teamEmployeeBubbles').replaceChildren();}
    const recovering=!active&&cloud.hasSession&&['retry','restoring'].includes(cloud.restoreState);
    const recovered=active&&waitingForSession;
    waitingForSession=recovering;
@@ -151,7 +151,7 @@
      button.append(avatar,label,amount);
      button.onclick=()=>{
        selectedEmployee=userId;
-       selectingTicket=false;selectedTicketId=null;
+       selectingTicket=false;selectedTicketIds.clear();
        $('teamSearch').value='';
        showTeam();
      };
@@ -252,15 +252,20 @@
    $('teamPDFLabel').hidden=!selectingPDF;
    $('teamPDFLabel').textContent=selectedPDFIds.size+' invoice(s) selected for one PDF. Selections stay when switching employee folders.';
 
-   if(!selectable.some(row=>row.id===selectedTicketId))selectedTicketId=null;
-   if(!selectable.length){selectingTicket=false;selectedTicketId=null}
-   const selected=selectable.find(row=>row.id===selectedTicketId);
-   $('teamSelectInvoice').hidden=selectingPDF||!selectable.length;
-   $('teamSelectInvoice').textContent=selectingTicket?'Cancel selection':'Delete invoice';
+   const ownIds=new Set(teamRows.filter(row=>row.created_by===cloud.user?.id).map(row=>row.id));
+   visibleDeleteRows=selectable;
+   for(const id of selectedTicketIds)if(!ownIds.has(id))selectedTicketIds.delete(id);
+   $('teamSelectInvoice').hidden=selectingPDF||(!selectingTicket&&!selectable.length);
+   $('teamSelectInvoice').disabled=deletingTicket;
+   $('teamSelectInvoice').textContent=selectingTicket?'Cancel selection':'Delete invoices';
+   $('teamSelectAllDelete').hidden=!selectingTicket;
+   $('teamSelectAllDelete').disabled=deletingTicket||!selectable.length;
+   $('teamSelectAllDelete').textContent=selectable.length&&selectable.every(row=>selectedTicketIds.has(row.id))?'Clear visible selection':'Select all shown';
    $('teamDeleteSelected').hidden=!selectingTicket;
-   $('teamDeleteSelected').disabled=!selected||deletingTicket;
+   $('teamDeleteSelected').disabled=!selectedTicketIds.size||deletingTicket;
+   $('teamDeleteSelected').textContent=deletingTicket?'Deleting…':'Delete Selected Invoices ('+selectedTicketIds.size+')';
    $('teamSelectedLabel').hidden=!selectingTicket;
-   $('teamSelectedLabel').textContent=selected?'Selected: Invoice '+selected.invoice_number:'Tap one invoice to select it.';
+   $('teamSelectedLabel').textContent=selectedTicketIds.size+' selected. Only your own invoices can be deleted.';
  }
  function matchesInvoiceFilter(row,query,from,to){
    const date=String(row.data?.date||'');
@@ -315,15 +320,15 @@
        b.onclick=()=>{if(!eligible||pdfBusy)return;if(selectedPDFIds.has(row.id))selectedPDFIds.delete(row.id);else selectedPDFIds.add(row.id);showTeam()};
      }else if(selectingTicket){
        const eligible=row.created_by===cloud.user?.id;
-       b.disabled=!eligible;
-       b.setAttribute('aria-pressed',String(row.id===selectedTicketId));
-       b.classList.toggle('ticket-selected',row.id===selectedTicketId);
+       b.disabled=!eligible||deletingTicket;
+       b.setAttribute('aria-pressed',String(selectedTicketIds.has(row.id)));
+       b.classList.toggle('ticket-selected',selectedTicketIds.has(row.id));
        if(eligible){
          const mark=document.createElement('span');mark.className='ticket-selection-mark';
-         mark.textContent=row.id===selectedTicketId?'● Selected':'○ Select';
+         mark.textContent=selectedTicketIds.has(row.id)?'☑ Selected':'☐ Select';
          b.prepend(mark);
        }
-       b.onclick=()=>{if(!eligible||deletingTicket)return;selectedTicketId=row.id;showTeam()};
+       b.onclick=()=>{if(!eligible||deletingTicket)return;if(selectedTicketIds.has(row.id))selectedTicketIds.delete(row.id);else selectedTicketIds.add(row.id);showTeam()};
      }else b.onclick=()=>openTeam(row).catch(error=>{tell('Could not open invoice: '+error.message);toast('Could not open invoice: '+error.message);});
      list.append(b);
    }
@@ -708,54 +713,95 @@
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){window.SteelRockAutoSave.stash();void flushSave(false)}});
  window.addEventListener('pagehide',()=>window.SteelRockAutoSave.stash());
  const oldDelete=$('delete').onclick;
- async function deleteSavedTicket(row){
-   if(deletingTicket||!cloud.profile||row.created_by!==cloud.user?.id){toast('You can only delete your own invoices.');return false}
-   if(!confirm('Permanently delete invoice '+row.invoice_number+'? This removes the shared invoice and its local copies. This cannot be undone.'))return false;
-   deletingTicket=true;clearTimeout(autoTimer);
-   try{
-     if(savePromise)await savePromise;
-     const latest=teamRows.find(r=>r.id===row.id)||row;
-     await cloud.deleteInvoice(row.id,latest.version);
-     libraryRevision++;teamRows=teamRows.filter(r=>r.id!==row.id);
-     const matches=inv=>inv.cloudId===row.id||Boolean(row.data?.id&&inv.id===row.data.id&&(!inv.cloudId||inv.cloudId===row.id)&&ownLocal(inv));
-     db.invoices=db.invoices.filter(i=>!matches(i));
-     if(matches(current)){current=fresh();current.employeeName=cloud.profile.display_name;blockedFingerprint=null;render();}
-     persist();savedList();showTeam();toast('Invoice '+row.invoice_number+' deleted.');
-     return true;
-   }catch(error){tell('Could not delete invoice: '+error.message);toast('Delete failed; invoice not removed. '+error.message);return false}
-   finally{deletingTicket=false;window.SteelRockAutoSave.changed()}
+ function confirmDeletion(targets){
+   const dialog=$('deleteInvoiceDialog');
+   if(!dialog||dialog.open)return Promise.resolve(false);
+   $('deleteInvoiceMessage').textContent='Permanently delete '+targets.length+' invoice(s)? This removes their shared and local copies and cannot be undone.';
+   $('deleteInvoiceNumbers').textContent=targets.slice(0,12).map(t=>t.number||'Unnumbered').join(', ')+(targets.length>12?' and '+(targets.length-12)+' more':'');
+   return new Promise(resolve=>{
+     const yes=$('confirmDeleteInvoices'),no=$('cancelDeleteInvoices');
+     let finished=false;
+     const finish=value=>{if(finished)return;finished=true;yes.onclick=null;no.onclick=null;dialog.removeEventListener('cancel',cancel);dialog.removeEventListener('close',closed);if(dialog.open)dialog.close();resolve(value)};
+     const cancel=event=>{event.preventDefault();finish(false)};
+     const closed=()=>finish(false);
+     yes.onclick=()=>finish(true);no.onclick=()=>finish(false);
+     dialog.addEventListener('cancel',cancel);dialog.addEventListener('close',closed);
+     try{dialog.showModal()}catch(error){finish(false);toast('Could not open delete confirmation. Reopen the app and try again.')}
+   });
  }
- window.SteelRockDeleteLocal=async id=>{
-   if(deletingTicket||!cloud.profile)return;
-   let inv=db.invoices.find(i=>i.id===id);
-   if(!inv||!ownLocal(inv)){toast('You can only delete your own invoices.');return}
-   if(inv.cloudId){
-     const row=teamRows.find(r=>r.id===inv.cloudId);
-     if(!row){toast('Refresh shared invoices before deleting this ticket.');return}
-     return deleteSavedTicket(row);
-   }
-   if(!confirm('Permanently delete local invoice '+inv.number+'? Unsynced changes will be lost.'))return;
+ const ownDeletableLocal=inv=>Boolean(inv&&cloud.profile?.active&&belongsToAccount(inv)&&(!inv.pendingEditorId||inv.pendingEditorId===cloud.user?.id));
+ async function deleteInvoiceBatch(targets){
+   if(deletingTicket||!cloud.profile?.active||!targets.length)return [];
+   const account=cloud.user?.id,stillCurrent=()=>cloud.profile?.active&&cloud.user?.id===account;
+   const unique=[...new Map(targets.map(t=>[t.key,t])).values()];
+   if(!unique.length)return [];
    deletingTicket=true;clearTimeout(autoTimer);
+   const deleted=[],errors=[];
    try{
-     if(savePromise)await savePromise;
-     inv=db.invoices.find(i=>i.id===id);
-     if(inv?.cloudId){toast('This ticket was just saved online. Use Delete invoice in the shared list.');return}
-     db.invoices=db.invoices.filter(i=>i.id!==id);
-     if(current.id===id){current=fresh();current.employeeName=cloud.profile.display_name;blockedFingerprint=null;render()}
-     persist();savedList();showTeam();toast('Local invoice deleted.');return true;
-   }finally{deletingTicket=false;window.SteelRockAutoSave.changed()}
- };
- $('delete').onclick=async()=>{
-   if(!current.cloudId){
-     if(!cloud.profile){oldDelete();return}
-     if(db.invoices.some(i=>i.id===current.id)){await window.SteelRockDeleteLocal(current.id);return}
-     clearTimeout(autoTimer);
-     if(savePromise)await savePromise;
-     if(current.cloudId){$('delete').click();return}
-     oldDelete();return;
+     if(!(await confirmDeletion(unique))||!stillCurrent())return [];
+     if(savePromise)await savePromise.catch(()=>false);
+     if(!stillCurrent())return [];
+     for(const target of unique){
+       if(!stillCurrent())break;
+       try{
+         let local=target.localId?db.invoices.find(i=>i.id===target.localId):null;
+         if(target.localId&&!local&&current.id===target.localId)local=current;
+         if(target.localId&&!ownDeletableLocal(local))throw Error('This local invoice is not owned by your account.');
+         let sharedId=target.cloudId||local?.cloudId||null;
+         // A lost upload response can leave an already uploaded invoice marked local.
+         if(!sharedId&&local){
+           if(navigator.onLine===false)throw Error('Connect to the internet to verify this local invoice has not uploaded.');
+           const rows=await cloud.listInvoices();
+           if(!stillCurrent())break;
+           const match=rows.find(row=>row.created_by===account&&row.data?.id===local.id);
+           if(match)sharedId=match.id;
+         }
+         let row=null;
+         if(sharedId){
+           if(navigator.onLine===false)throw Error('Connect to the internet to delete shared invoices.');
+           row=await cloud.getInvoice(sharedId);
+           if(!stillCurrent())break;
+           if(row.id!==sharedId||row.created_by!==account)throw Error('You can only delete your own invoices.');
+           // Fetch the current version after the last in-flight save; the delete
+           // still uses an optimistic version check to protect concurrent edits.
+           await cloud.deleteInvoice(row.id,row.version);
+           if(!stillCurrent())break;
+         }
+         const matches=inv=>Boolean(inv&&((sharedId&&inv.cloudId===sharedId)||(local?.id&&inv.id===local.id)||(row?.data?.id&&inv.id===row.data.id&&(!inv.cloudId||inv.cloudId===sharedId)&&belongsToAccount(inv))));
+         libraryRevision++;
+         if(sharedId)teamRows=teamRows.filter(r=>r.id!==sharedId);
+         db.invoices=db.invoices.filter(i=>!matches(i));
+         if(matches(current)){current=fresh();current.employeeName=cloud.profile.display_name;current.autoSaveOwnerId=account;blockedFingerprint=null;render()}
+         if(sharedId)selectedTicketIds.delete(sharedId);
+         uploadBackoff.delete(local?.id||row?.data?.id);
+         deleted.push(target.key);
+         if(persist()===false)errors.push((target.number||'Ticket')+': deleted online or in memory, but device storage could not be updated.');
+       }catch(error){errors.push((target.number||'Ticket')+': '+(error.message||'Delete failed'))}
+     }
+     if(stillCurrent()){
+       const message=deleted.length+' of '+unique.length+' invoice(s) deleted.'+(errors.length?' '+errors.join(' | '):'');
+       tell(message);toast(message);
+       if($('deleteResult'))$('deleteResult').textContent=message;
+     }
+     return deleted;
+   }finally{
+     deletingTicket=false;
+     if(stillCurrent()){savedList();showTeam();window.SteelRockAutoSave.changed();void refresh({quiet:true})}
    }
-   if(!mine(current)){toast('You can only delete your own invoices.');return}
-   return deleteSavedTicket({id:current.cloudId,created_by:current.cloudOwnerId,invoice_number:current.number,version:current.cloudVersion,data:{id:current.id}});
+ }
+ async function deleteSavedTicket(row){
+   if(!cloud.profile?.active||row.created_by!==cloud.user?.id){toast('You can only delete your own invoices.');return false}
+   return (await deleteInvoiceBatch([{key:row.id,cloudId:row.id,number:row.invoice_number}])).length===1;
+ }
+ window.SteelRockDeleteLocals=async ids=>{
+   const targets=[...new Set(ids)].map(id=>db.invoices.find(i=>i.id===id)).filter(ownDeletableLocal).map(inv=>({key:inv.id,localId:inv.id,number:inv.number}));
+   return deleteInvoiceBatch(targets);
+ };
+ window.SteelRockDeleteLocal=async id=>(await window.SteelRockDeleteLocals([id])).length===1;
+ $('delete').onclick=async()=>{
+   if(!cloud.profile?.active||!belongsToAccount(current)){toast('You can only delete your own invoices.');return}
+   if(current.cloudId)return deleteSavedTicket({id:current.cloudId,created_by:current.cloudOwnerId,invoice_number:current.number});
+   return deleteInvoiceBatch([{key:current.id,localId:current.id,number:current.number}]);
  };
  const oldNew=$('new').onclick;
  $('new').onclick=async()=>{
@@ -797,20 +843,24 @@
  };
  $('teamSelectInvoice').onclick=()=>{
    if(deletingTicket||pdfBusy||selectingPDF)return;
-   selectingTicket=!selectingTicket;selectedTicketId=null;showTeam();
+   selectingTicket=!selectingTicket;selectedTicketIds.clear();showTeam();
+ };
+ $('teamSelectAllDelete').onclick=()=>{
+   if(!selectingTicket||deletingTicket)return;
+   const all=visibleDeleteRows.every(row=>selectedTicketIds.has(row.id));
+   for(const row of visibleDeleteRows){if(all)selectedTicketIds.delete(row.id);else selectedTicketIds.add(row.id)}
+   showTeam();
  };
  $('teamDeleteSelected').onclick=async()=>{
-   if(!selectingTicket||deletingTicket||!selectedTicketId)return;
-   const row=teamRows.find(r=>r.id===selectedTicketId&&r.created_by===cloud.user?.id);
-   if(!row)return;
-   $('teamDeleteSelected').disabled=true;
-   const ok=await deleteSavedTicket(row);
-   if(ok){selectingTicket=false;selectedTicketId=null}
+   if(!selectingTicket||deletingTicket||!selectedTicketIds.size)return;
+   const targets=teamRows.filter(r=>selectedTicketIds.has(r.id)&&r.created_by===cloud.user?.id).map(r=>({key:r.id,cloudId:r.id,number:r.invoice_number}));
+   await deleteInvoiceBatch(targets);
+   if(!selectedTicketIds.size)selectingTicket=false;
    showTeam();
  };
  $('teamSelectPDF').onclick=()=>{
    if(pdfBusy||deletingTicket)return;
-   selectingPDF=!selectingPDF;selectedPDFIds.clear();selectingTicket=false;selectedTicketId=null;showTeam();
+   selectingPDF=!selectingPDF;selectedPDFIds.clear();selectingTicket=false;selectedTicketIds.clear();showTeam();
  };
  $('teamSelectAllPDF').onclick=()=>{
    if(!selectingPDF||pdfBusy)return;
@@ -851,7 +901,7 @@
    current=structuredClone(db.invoices.find(i=>i.id===id)||inv);
    current.business={...db.business,...(current.business||{})};window.SteelRockUI?.workspace();render();persist();lockEditor();
  };
- window.SteelRockCancelSelection=()=>{selectingTicket=false;selectedTicketId=null;if(!pdfBusy){selectingPDF=false;selectedPDFIds.clear()}if(cloud.profile)showTeam()};
+ window.SteelRockCancelSelection=()=>{selectingTicket=false;selectedTicketIds.clear();if(!pdfBusy){selectingPDF=false;selectedPDFIds.clear()}if(cloud.profile)showTeam()};
  $('teamRefresh').onclick=()=>refresh();
  $('refreshCompanyTotals').onclick=()=>refresh();
  const refreshVisibleCompany=()=>{if(isAdmin()&&navigator.onLine!==false&&document.visibilityState==='visible'&&document.body.classList.contains('view-home'))void refresh({quiet:true})};
@@ -861,9 +911,9 @@
  document.addEventListener('visibilitychange',refreshVisibleCompany);
  setInterval(refreshVisibleCompany,15000);
  window.SteelRockDashboard.refreshOnline=refreshVisibleCompany;
- $('teamSearch').oninput=()=>{selectedTicketId=null;showTeam()};
- for(const id of ['teamDateFrom','teamDateTo'])$(id).onchange=()=>{selectedTicketId=null;showTeam()};
- $('teamClearFilters').onclick=()=>{$('teamSearch').value='';$('teamDateFrom').value='';$('teamDateTo').value='';selectedTicketId=null;showTeam()};
+ $('teamSearch').oninput=()=>showTeam();
+ for(const id of ['teamDateFrom','teamDateTo'])$(id).onchange=()=>showTeam();
+ $('teamClearFilters').onclick=()=>{$('teamSearch').value='';$('teamDateFrom').value='';$('teamDateTo').value='';showTeam()};
  function eligiblePending(inv,manual=false){
    if(!inv||!inv.id||!String(inv.number||'').trim()||!meaningful(inv)||!ownLocal(inv)||!(inv.cloudSyncPending||!inv.cloudId))return false;
    // Do not claim unassigned legacy records, or another employee's pending edits.
@@ -958,7 +1008,7 @@
    if(!(await flushSave(false))&&!confirm('Current invoice is saved locally only. Sign out anyway?'))return;
    if(db.invoices.some(i=>i.cloudSyncPending)&&!confirm('Some invoice changes have not uploaded. Sign out anyway?'))return;
    await cloud.signOut();
-   teamRows=[];linkedEmployees=[];selectedEmployee=null;selectingTicket=false;selectedTicketId=null;selectingPDF=false;selectedPDFIds.clear();
+   teamRows=[];linkedEmployees=[];selectedEmployee=null;selectingTicket=false;selectedTicketIds.clear();selectingPDF=false;selectedPDFIds.clear();
    list.replaceChildren();$('teamEmployeeBubbles').replaceChildren();
    $('teamDateOrder').textContent='Sorted by invoice date · newest first';
    $('teamEmployeesSummary').textContent='Select an employee to see their invoices.';
