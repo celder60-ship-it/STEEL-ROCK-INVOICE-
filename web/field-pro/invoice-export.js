@@ -316,7 +316,7 @@
     if(window.InvoiceAndroid&&typeof window.InvoiceAndroid.saveInvoiceFile==='function'){
       window.InvoiceAndroid.saveInvoiceFile(await toBase64(blob),filename,blob.type);return;
     }
-    if(cap?.getPlatform?.()==='ios'&&typeof cap.nativePromise==='function'){
+    if(cap?.isNativePlatform?.()===true&&typeof cap.nativePromise==='function'){
       const file=await cap.nativePromise('Filesystem','writeFile',{path:filename,data:await toBase64(blob),directory:'CACHE'});
       await cap.nativePromise('Share','share',{title:filename,files:[file.uri],dialogTitle:'Save invoice'});
       return;
@@ -335,14 +335,14 @@
   }
   async function saveAndShareImage(blob,filename){
     const cap=window.Capacitor;
-    if(cap?.getPlatform?.()==='ios'&&typeof cap.nativePromise==='function'){
+    if(cap?.isNativePlatform?.()===true&&typeof cap.nativePromise==='function'){
       const data=await toBase64(blob);
       try{
         await cap.nativePromise('Filesystem','writeFile',{path:filename,data,directory:'DOCUMENTS'});
-      }catch(error){console.warn('Automatic Documents save unavailable',error);showIphoneImageSave(blob,filename,true,false);return}
+      }catch(error){console.warn('Automatic Documents save unavailable',error)}
       // Use a cache file for the share sheet while retaining the Documents copy.
       const file=await cap.nativePromise('Filesystem','writeFile',{path:filename,data,directory:'CACHE'});
-      toast('Invoice image saved to Documents');
+      toast('Invoice prepared for sharing. Choose Save to Files or your preferred share destination.');
       await cap.nativePromise('Share','share',{title:filename,files:[file.uri],dialogTitle:'Share invoice'});
       return;
     }
