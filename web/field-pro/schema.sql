@@ -151,6 +151,40 @@ begin
 end $$;
 revoke all on function fip_private.stamp_invoice() from public,anon,authenticated;
 create trigger fip_invoice_stamp before insert or update on public.fip_invoices for each row execute function fip_private.stamp_invoice();
+-- Public handshake contains no company or account data.
+create function public.fip_installation_identity() returns jsonb
+language sql stable security definer set search_path='' as $identity$
+ select jsonb_build_object('product','field-invoice-pro','schema_version',2)
+ where exists(select 1 from public.fip_company where singleton)
+$identity$;
+revoke all on function public.fip_installation_identity() from public,anon,authenticated;
+grant execute on function public.fip_installation_identity() to anon,authenticated;
+
+create table fip_private.account_deletion_requests(
+ user_id uuid primary key references auth.users(id) on delete cascade,
+ requested_at timestamptz not null default now(),
+ requested_email text not null,
+ status text not null default 'pending' check(status in ('pending','processing','completed'))
+);
+alter table fip_private.account_deletion_requests enable row level security;
+create function public.fip_request_account_deletion() returns void
+language plpgsql security definer set search_path='' as $request$
+declare v_id uuid:=auth.uid();v_email text;
+begin
+ if v_id is null then raise exception 'Sign in first';end if;
+ if not exists(select 1 from public.fip_profiles p where p.user_id=v_id and p.active) then raise exception 'Active account required';end if;
+ select email into v_email from auth.users where id=v_id;
+ if v_email is null then raise exception 'Account email unavailable';end if;
+ insert into fip_private.account_deletion_requests(user_id,requested_email) values(v_id,v_email) on conflict(user_id) do nothing;
+end $request$;
+create function public.fip_deletion_requests() returns table(user_id uuid,requested_at timestamptz,requested_email text,status text)
+language plpgsql stable security definer set search_path='' as $requests$
+begin
+ if not fip_private.admin() then raise exception 'Administrator access required';end if;
+ return query select r.user_id,r.requested_at,r.requested_email,r.status from fip_private.account_deletion_requests r order by r.requested_at;
+end $requests$;
+revoke all on function public.fip_request_account_deletion(),public.fip_deletion_requests() from public,anon,authenticated;
+grant execute on function public.fip_request_account_deletion(),public.fip_deletion_requests() to authenticated;
 -- The setup wizard adds the initial company and its verified owner invitation here.
 -- __FIELD_PRO_INITIAL_DATA__
 commit;
