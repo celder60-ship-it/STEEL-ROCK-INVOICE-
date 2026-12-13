@@ -227,13 +227,13 @@
       style.id='steelRockImageSaveStyle';
       style.textContent=`
         #steelRockImageSave{box-sizing:border-box;border:0;border-radius:15px;
-          width:min(96vw,650px);max-width:96vw;max-height:92dvh;
+          width:min(96vw,650px);max-width:96vw;max-height:92vh;max-height:92dvh;
           margin:auto;padding:15px;background:#f3f4f6;color:#171717;
           box-shadow:0 14px 55px #0005;overflow:auto}
         #steelRockImageSave::backdrop{background:#0a0d12bb}
         #steelRockImageSave h2{margin:0 0 5px;font-size:20px}
         #steelRockImageSave p{margin:6px 0 11px;line-height:1.45;font-size:13px}
-        #steelRockImageSave img{width:100%;height:auto;max-height:58dvh;
+        #steelRockImageSave img{width:100%;height:auto;max-height:58vh;max-height:58dvh;
           display:block;object-fit:contain;background:white;border:1px solid #c9cdd3;
           -webkit-touch-callout:default;user-select:auto}
         #steelRockImageSave .img-actions{display:grid;grid-template-columns:1fr 1fr;
@@ -273,8 +273,8 @@
     download.href=url;download.download=filename;
     const share=dialog.querySelector('.save-photo');
     if(shareMode){dialog.querySelector('h2').textContent='Share invoice image';dialog.querySelector('p').textContent=copyRequested?'A PNG download has been requested. Share the same invoice using your phone’s share menu.':'Share the full PNG invoice using your phone’s share menu. Use Save PNG to Files if the automatic save was unavailable.';share.textContent='Share Image';dialog.querySelector('.image-help').textContent=copyRequested?'Check Downloads or Files for your copy. Choose Messages, email, or another sharing app.':'Choose Messages, email, or another available sharing app.';}
-    const supported=typeof navigator.share==='function'&&
-      (typeof navigator.canShare!=='function'||navigator.canShare({files:[file]}));
+    let supported=false;
+    try{supported=typeof navigator.share==='function'&&(typeof navigator.canShare!=='function'||navigator.canShare({files:[file]}))}catch(error){console.warn('Native file sharing unavailable',error)}
     if(!supported){
       share.hidden=true;
       dialog.querySelector('p').textContent=shareMode?'This browser cannot share files directly. Save the PNG and attach it to your message or email.':'Touch and hold the invoice image to save it to Photos, or open the full image.';
@@ -305,7 +305,7 @@
       setTimeout(()=>URL.revokeObjectURL(url),120000);
     },{once:true});
     document.body.append(dialog);
-    dialog.showModal();
+    window.SteelRockShowDialog(dialog);
   }
   function isIphoneBrowser(){
     return /iPad|iPhone|iPod/.test(navigator.userAgent)||
@@ -373,7 +373,7 @@
       if(!document.getElementById('invoicePreviewStyle')){
         const style=document.createElement('style');style.id='invoicePreviewStyle';
         style.textContent=`
-          #invoicePreview{box-sizing:border-box;width:min(96vw,920px);max-width:96vw;max-height:94dvh;padding:0;border:0;border-radius:12px;overflow:auto;background:#e8ebef;color:#171717;margin:auto}
+          #invoicePreview{box-sizing:border-box;width:min(96vw,920px);max-width:96vw;max-height:94vh;max-height:94dvh;padding:0;border:0;border-radius:12px;overflow:auto;background:#e8ebef;color:#171717;margin:auto}
           #invoicePreview::backdrop{background:#000a}
           #invoicePreview .preview-header{position:sticky;top:0;z-index:2;background:#fff;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #cbd0d5}
           #invoicePreview .preview-header h2{font-size:17px;margin:0}
@@ -399,7 +399,7 @@
       }
       dialog.querySelector('.preview-close').onclick=()=>dialog.close();
       dialog.addEventListener('close',()=>{urls.forEach(u=>URL.revokeObjectURL(u));dialog.remove()},{once:true});
-      document.body.append(dialog);dialog.showModal();
+      document.body.append(dialog);window.SteelRockShowDialog(dialog);
     }catch(error){urls.forEach(u=>URL.revokeObjectURL(u));dialog?.remove();console.error(error);alert(error?.message||'Could not preview invoice.');}
     finally{previewing=false;buttons.forEach(b=>{b.disabled=false;b.textContent='Preview'})}
   }
