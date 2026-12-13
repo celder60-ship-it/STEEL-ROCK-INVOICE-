@@ -350,7 +350,7 @@ if(navigator.standalone===true&&(/iPhone|iPod|iPad/.test(navigator.userAgent)||(
   <p class="hint">Rates are defaults for new invoices on this device. Existing saved invoices keep their original amounts. The invoice print layout always stays light.</p>
   <button type="submit" class="primary" id="savePreferences">Save settings</button>
 </form></details>
-<details id="menuFolders" class="menu-section"><summary>Employee folders</summary><h2>EMPLOYEE</h2><label class="employee-meta" for="employee-name">Name on saved invoices<input id="employee-name" maxlength="100" autocomplete="name" placeholder="Enter employee name"></label><p class="hint">Employee name appears on every saved invoice.</p><section id="teamPanel" class="team-panel" aria-label="Shared team invoices">
+<details id="menuFolders" class="menu-section"><summary>Employee folders</summary><h2>EMPLOYEE</h2><label class="employee-meta" for="employee-name">Name on this invoice<input id="employee-name" maxlength="100" autocomplete="name" placeholder="Enter employee name"></label><p class="hint">Edit the name on your own invoice. This also updates Sold By on the printed invoice without changing account ownership.</p><section id="teamPanel" class="team-panel" aria-label="Shared team invoices">
   <h2>EMPLOYEE FOLDERS</h2>
   <p id="teamStatus" class="hint" role="status">Sign in to share invoices with your team.</p>
   <form id="teamLogin">
@@ -506,7 +506,7 @@ function savedList(){
     const selected=selectingLocalTicket&&i.id===selectedLocalTicketId;
     const marker=selectingLocalTicket&&owned?'<span class="ticket-selection-mark">'+(selected?'● Selected':'○ Select')+'</span>':'';
     const selection=selectingLocalTicket?' aria-pressed="'+String(selected)+'"'+(selected?' class="ticket-selected"':'')+(!owned?' disabled':''):'';
-    return `<button type="button" data-open="${esc(i.id)}"${selection}>${marker}${esc(i.number||'Unnumbered invoice')}<small>Date: ${esc(i.date||'Not set')} · ${esc(i.customer||'No customer')}${isAdmin?' · '+money(totals(i).total):''}</small><small>Employee: ${esc(i.employeeName||'Unassigned')} · ${esc(state)}</small></button>`;
+    return `<button type="button" data-open="${esc(i.id)}"${selection}>${marker}${esc(i.number||'Unnumbered invoice')}<small>Date: ${esc(i.date||'Not set')} · ${esc(i.customer||'No customer')}${isAdmin?' · '+money(totals(i).total):''}</small><small>Employee: ${esc(i.invoiceDisplayName||i.employeeName||'Unassigned')} · ${esc(state)}</small></button>`;
   }).join(''):'<p class="empty">Your saved invoices will appear here. Start with the blank form.</p>';
   window.SteelRockDashboard?.refresh();
 }
@@ -519,8 +519,8 @@ $('#localDeleteSelected').onclick=async()=>{
   try{const ok=await window.SteelRockDeleteLocal?.(inv.id);if(ok){selectingLocalTicket=false;selectedLocalTicketId=null}}
   finally{localDeletionBusy=false;savedList()}
 };
-function render(){current.gst=5;current.pst=0;$('#employee-name').value=current.employeeName||'';$$('[data-f]').forEach(e=>e.value=current[e.dataset.f]??'');$$('[data-b]').forEach(e=>e.value=current.business[e.dataset.b]||'');renderRows();savedList();if($('#undo-description'))$('#undo-description').hidden=!current.descriptionBeforeCopy;if(window.steelRockTeamReadOnly)window.steelRockTeamReadOnly()}
-document.addEventListener('input',e=>{const t=e.target;if(t.id==='employee-name'){current.employeeName=t.value;db.employeeName=t.value;persist();savedList();}if(t.dataset.f){current[t.dataset.f]=t.value;if(t.dataset.f==='number'){current.manualTicketNumber=true;delete current.autoTicketNumber;}if(['gst','pst'].includes(t.dataset.f)){current[t.dataset.f]=Math.min(100,Math.max(0,Number(t.value)||0))}calc();persist()}if(t.dataset.b){current.business[t.dataset.b]=t.value;$$(`[data-b="${t.dataset.b}"]`).filter(x=>x!==t).forEach(x=>x.value=t.value);persist()}if(t.dataset.r){current.rows[+t.dataset.i][t.dataset.r]=t.value;if(t.dataset.r==='description'){const row=current.rows[+t.dataset.i];if(+t.dataset.i>0&&/fuel.*15\s*%/i.test(t.value)&&!isFuelRow(row))row.formula='fuel15';else if(isFuelRow(row)&&!/^fuel surcharge/i.test(t.value)){delete row.formula;delete row.fuelPercent}}calc();persist()}if(t.tagName==='TEXTAREA')resize()});
+function render(){current.gst=5;current.pst=0;$('#employee-name').value=current.invoiceDisplayName??current.employeeName??'';$$('[data-f]').forEach(e=>e.value=current[e.dataset.f]??'');$$('[data-b]').forEach(e=>e.value=current.business[e.dataset.b]||'');renderRows();savedList();if($('#undo-description'))$('#undo-description').hidden=!current.descriptionBeforeCopy;if(window.steelRockTeamReadOnly)window.steelRockTeamReadOnly()}
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='employee-name'){if(t.readOnly||t.disabled)return;const cloud=window.SteelRockCloud; if(!cloud?.profile?.active)return;if(current.cloudId&&current.cloudOwnerId!==cloud.user?.id)return;if(!current.cloudId){if(current.autoSaveOwnerId&&current.autoSaveOwnerId!==cloud.user?.id)return;current.autoSaveOwnerId=cloud.user.id;current.employeeName=cloud.profile.display_name;}current.invoiceDisplayName=t.value;current.soldBy=t.value;const sold=$('[data-f="soldBy"]');if(sold)sold.value=t.value;persist();savedList();}if(t.dataset.f){current[t.dataset.f]=t.value;if(t.dataset.f==='number'){current.manualTicketNumber=true;delete current.autoTicketNumber;}if(['gst','pst'].includes(t.dataset.f)){current[t.dataset.f]=Math.min(100,Math.max(0,Number(t.value)||0))}calc();persist()}if(t.dataset.b){current.business[t.dataset.b]=t.value;$$(`[data-b="${t.dataset.b}"]`).filter(x=>x!==t).forEach(x=>x.value=t.value);persist()}if(t.dataset.r){current.rows[+t.dataset.i][t.dataset.r]=t.value;if(t.dataset.r==='description'){const row=current.rows[+t.dataset.i];if(+t.dataset.i>0&&/fuel.*15\s*%/i.test(t.value)&&!isFuelRow(row))row.formula='fuel15';else if(isFuelRow(row)&&!/^fuel surcharge/i.test(t.value)){delete row.formula;delete row.fuelPercent}}calc();persist()}if(t.tagName==='TEXTAREA')resize()});
 document.addEventListener('change',e=>{const t=e.target;if(!['qty','price'].includes(t.dataset?.r)||t.disabled||t.readOnly)return;const row=current.rows[Number(t.dataset.i)];if(!row)return;row[t.dataset.r]=t.value;calc();persist()});
 function deleteLine(index){if(!Number.isInteger(index)||index<0||index>=current.rows.length)return;const row=current.rows[index];const hasData=['qty','description','price','unit'].some(k=>String(row[k]??'').trim()!=='');if(hasData&&!confirm('Delete line '+(index+1)+' and its contents?'))return;current.rows.splice(index,1);renderRows();persist();toast('Line '+(index+1)+' deleted')}
 document.addEventListener('click',async e=>{const rm=e.target.closest('[data-remove]');if(rm){deleteLine(Number(rm.dataset.remove));return}const op=e.target.closest('[data-open]');if(op){const id=op.dataset.open;if(selectingLocalTicket){if(!localDeletionBusy&&db.invoices.some(i=>i.id===id&&canSelectLocalTicket(i))){selectedLocalTicketId=id;savedList()}return}if(window.SteelRockAutoSave&&!(await window.SteelRockAutoSave.leave()))return;const saved=db.invoices.find(i=>i.id===id);if(!saved)return;current=structuredClone(saved);render();persist();window.SteelRockUI?.workspace()}});
@@ -584,6 +584,8 @@ function buildPreviousTicketDraft(source,sharedRows,employeeName){
  draft.manualTicketNumber=true;
  draft.autoTicketNumber=true;
  draft.employeeName=employeeName;
+ draft.soldBy=employeeName;
+ draft.autoSaveOwnerId=window.SteelRockCloud?.user?.id;
  // Reuse job and customer details, not the previous ticket identity, old date or quantities.
  draft.business={...draft.business,...(source.business||{})};
  for(const field of ['customer','address','contact','location','terms'])draft[field]=String(source[field]??'');
@@ -786,4 +788,4 @@ if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostn
    q('signedInName').textContent=label;q('drawerIdentity').textContent=label;q('welcomeTitle').textContent='Welcome, '+label;q('menuInvoiceCount').textContent='Loading invoice count…';
  },closeMenu,workspace,home};
 })();
-</script><script src="cloud-config.js?v=14"></script><script src="cloud-auth.js?v=26"></script><script src="team-invoices.js?v=65"></script><script src="native-ios.js"></script><script src="invoice-export.js?v=16"></script></body></html>
+</script><script src="cloud-config.js?v=14"></script><script src="cloud-auth.js?v=26"></script><script src="team-invoices.js?v=66"></script><script src="native-ios.js"></script><script src="invoice-export.js?v=16"></script></body></html>
