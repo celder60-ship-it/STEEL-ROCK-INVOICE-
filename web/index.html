@@ -432,7 +432,16 @@ document.getElementById('preferencesForm').addEventListener('submit',e=>{
   catch(error){toast('Settings could not be saved on this device.');return}
   preferences=next;applyAppearance();toast('Settings saved for new invoices on this device');
 });
-function nextNumber(){const owner=window.SteelRockCloud?.user?.id;return String(Math.max(3958,Number(db.lastTeamInvoiceNumber)||0,...db.invoices.filter(i=>i.cloudId||!i.autoSaveOwnerId||i.autoSaveOwnerId===owner).map(i=>/^\d+$/.test(i.number)?Number(i.number):0))+1).padStart(5,'0')}
+function nextNumber(source=null,sharedRows=window.SteelRockAutoSave?.cachedRows?.()||[]){
+ const cloud=window.SteelRockCloud,owner=cloud?.user?.id,profile=cloud?.profile;
+ const numeric=v=>/^\d+$/.test(String(v??''))&&Number.isSafeInteger(Number(v))?Number(v):0;
+ const start=numeric(profile?.ticket_start)||1;
+ const own=inv=>!!owner&&(inv.cloudId?inv.cloudOwnerId===owner:inv.autoSaveOwnerId===owner||(!inv.autoSaveOwnerId&&inv.employeeName===profile?.display_name));
+ const local=db.invoices.filter(own).map(i=>numeric(i.number));
+ const shared=(Array.isArray(sharedRows)?sharedRows:[]).filter(r=>r.created_by===owner).map(r=>numeric(r.invoice_number));
+ const sourceNumber=source&&own(source)?numeric(source.number):0;
+ return String(Math.max(start,numeric(profile?.next_ticket_number),Math.max(start-1,sourceNumber,...local,...shared)+1)).padStart(5,'0');
+}
 function fresh(){return {id:uid(),business:{...db.business},number:nextNumber(),employeeName:db.employeeName||'',date:'',customer:'',address:'',contact:'',location:'',po:'',soldBy:'',terms:'',fob:'',via:'',notes:'',gst:5,pst:0,rows:Array.from({length:18},(_,i)=>i===1?{...blankRow(),qty:'1',description:'Fuel surcharge @ '+preferences.fuelPercent+'% × first line',formula:'fuelPct',fuelPercent:preferences.fuelPercent}:blankRow())}}let current=db.draft||fresh();let timer;
 function positionToast(){const message=$('#toast'),dock=$('#mobileDock');const visible=dock&&dock.getClientRects().length&&getComputedStyle(dock).display!=='none';const height=visible?dock.getBoundingClientRect().height:0;document.documentElement.style.setProperty('--invoice-dock-height',Math.ceil(height)+'px');const next=$('#floatingNextInvoice');const extra=next&&next.getClientRects().length?next.getBoundingClientRect().height+12:0;message.style.bottom='max(calc('+Math.ceil(height+extra+14)+'px + env(safe-area-inset-bottom, 0px)), 20px)'}
 function toast(t){const message=$('#toast');message.textContent=t;positionToast();message.style.display='block';clearTimeout(timer);timer=setTimeout(()=>message.style.display='none',4200)}
@@ -590,14 +599,7 @@ function localTicketDate(now=new Date()){
 function buildPreviousTicketDraft(source,sharedRows,employeeName){
  const draft=fresh();
  draft.date=localTicketDate();
- // Base the next number on actual saved tickets, not a cached high-water mark.
- const numeric=v=>/^\d+$/.test(String(v??''))&&Number.isSafeInteger(Number(v))?Number(v):0;
- const shared=Array.isArray(sharedRows)?sharedRows:[];
- const confirmed=shared.map(row=>numeric(row.invoice_number));
- const pending=db.invoices.filter(inv=>!inv.cloudId&&inv.cloudSyncPending&&!shared.some(row=>inv.id&&row.data?.id===inv.id)).map(inv=>numeric(inv.number));
- const localConfirmed=shared.length?[]:db.invoices.filter(inv=>inv.cloudId&&!inv.cloudSyncPending).map(inv=>numeric(inv.number));
- const highest=Math.max(3958,numeric(source.number),numeric(db.lastTeamInvoiceNumber),...confirmed,...pending,...localConfirmed);
- draft.number=String(highest+1).padStart(5,'0');
+ draft.number=nextNumber(source,sharedRows);
  draft.manualTicketNumber=true;
  draft.autoTicketNumber=true;
  draft.employeeName=employeeName;
@@ -657,7 +659,7 @@ async function newFromPreviousTicket(){
    if(!source){
      // First-time test accounts may have no previous job. Never copy another
      // employee's details, and don't upload the empty preceding ticket.
-     source=fresh();source.number=before.number||source.number;source.employeeName=employeeName;source.autoSaveOwnerId=account;
+     source=fresh();source.number='';source.employeeName=employeeName;source.autoSaveOwnerId=account;
    }
    const previous=current;
    const next=buildPreviousTicketDraft(source,shared,employeeName);
@@ -835,4 +837,4 @@ if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostn
    q('signedInName').textContent=label;q('drawerIdentity').textContent=label;q('welcomeTitle').textContent='Welcome, '+label;q('menuInvoiceCount').textContent='Loading invoice count…';
  },closeMenu,workspace,home};
 })();
-</script><script src="cloud-config.js?v=14"></script><script src="cloud-auth.js?v=27"></script><script src="team-invoices.js?v=72"></script><script src="native-ios.js"></script><script src="invoice-export.js?v=16"></script></body></html>
+</script><script src="cloud-config.js?v=14"></script><script src="cloud-auth.js?v=28"></script><script src="team-invoices.js?v=73"></script><script src="native-ios.js"></script><script src="invoice-export.js?v=16"></script></body></html>
