@@ -479,6 +479,7 @@ window.FieldProWorkspace={switchAccount(account,company){
   workspaceAccount=account;key=window.FieldProConfig.cacheKey(account);
   db={business:structuredClone(company||{name:'',address:'',tax:'',email:'',phone:'',logo:'',gstRate:5,terms:'',fuelRate:15,hotelRate:150,subRate:50}),invoices:[],draft:null};
   if(account){try{const cached=JSON.parse(localStorage.getItem(key));if(cached&&Array.isArray(cached.invoices)){db.invoices=cached.invoices;db.draft=cached.draft||null;db.employeeName=cached.employeeName||''}}catch(e){};}
+  loadEmployeePreferences(account);
   current=db.draft||fresh();if(!current.cloudId&&!current.autoSaveOwnerId)current.autoSaveOwnerId=account;
   render();return true;
 }};
@@ -486,7 +487,14 @@ function positionToast(){const message=$('#toast'),dock=$('#mobileDock');const v
 function toast(t){const message=$('#toast');message.textContent=t;positionToast();message.style.display='block';clearTimeout(timer);timer=setTimeout(()=>message.style.display='none',4200)}
 window.addEventListener('resize',positionToast);
 if(window.ResizeObserver){const dock=$('#mobileDock');if(dock)new ResizeObserver(positionToast).observe(dock)}
-function persist(){db.draft=current;if(!workspaceAccount)return true;try{localStorage.setItem(key,JSON.stringify(db));$('#status').textContent='Draft saved on this device';window.SteelRockAutoSave?.changed();return true}catch(e){$('#status').textContent='Storage unavailable — export a backup';toast('Could not save on this device. Export a backup.');return false}}
+function persist(){db.draft=current;if(!workspaceAccount)return true;try{localStorage.setItem(key,JSON.stringify(db));$('#status').textContent='Draft saved on this device';window.SteelRockAutoSave?.changed();return true}catch(e){
+  // Large company logos can fill small mobile storage. Only evict already uploaded,
+  // non-pending backups; never discard a draft or an unsynced invoice.
+  const original=db.invoices;
+  const retained=original.filter(i=>!i.cloudId||i.cloudSyncPending||i.id===current.id);
+  if(retained.length<original.length){try{db.invoices=retained;localStorage.setItem(key,JSON.stringify(db));$('#status').textContent='Draft saved; older synced copies remain online';window.SteelRockAutoSave?.changed();return true}catch(error){db.invoices=original}}
+  $('#status').textContent='Storage unavailable — export a backup';toast('Could not save on this device. Export a backup.');return false
+}}
 function isFuelRow(row){return row?.formula==='fuel15'||row?.formula==='fuelPct'}
 function fuelRate(row){return row?.formula==='fuel15'?15:bounded(row?.fuelPercent,0,100,15)}
 function numericCharge(value){const cleaned=String(value??'').trim().replace(/[$,\s]/g,'');const n=Number(cleaned);return Number.isFinite(n)?n:0}
@@ -595,7 +603,7 @@ $('#add-hotel').onclick=()=>{const hotel=preferences.hotelNightlyRate,sub=bounde
 $('#note').onclick=()=>{current.rows.push(blankRow());renderRows();$('[data-r="description"]').at(-1).focus();persist()};
 $('#save').onclick=()=>{if(!String(current.employeeName||'').trim()){toast('Enter the employee name before saving.');$('#employee-name').focus();return}current.employeeName=current.employeeName.trim();if(!current.number.trim()){toast('Add an invoice number before saving.');$('[data-f="number"]').focus();return}if(db.invoices.some(i=>i.id!==current.id&&i.number===current.number)){toast('That invoice number already exists. Choose a unique number.');return}current.localSavedAt=new Date().toISOString();const i=db.invoices.findIndex(i=>i.id===current.id);if(i>=0)db.invoices[i]=structuredClone(current);else db.invoices.unshift(structuredClone(current));persist();savedList();toast('Invoice saved on this device')};
 $('#new').onclick=()=>{current=fresh();render();persist()};
-$('#duplicate').onclick=()=>{current=structuredClone(current);current.id=uid();current.number=String(Math.max(Number(current.number)||3958,Number(nextNumber())-1)+1).padStart(5,'0');render();persist();toast('Copy created with a new invoice number.')};$('#delete').onclick=()=>{if(!confirm('Delete this invoice and its draft? This cannot be undone.'))return;db.invoices=db.invoices.filter(i=>i.id!==current.id);current=fresh();render();persist()};
+$('#duplicate').onclick=()=>{current=structuredClone(current);current.id=uid();current.number=String(Math.max(Number(current.number)||0,Number(nextNumber())-1)+1).padStart(5,'0');render();persist();toast('Copy created with a new invoice number.')};$('#delete').onclick=()=>{if(!confirm('Delete this invoice and its draft? This cannot be undone.'))return;db.invoices=db.invoices.filter(i=>i.id!==current.id);current=fresh();render();persist()};
 function checkOnePage(){
   const numberOfRows=current.rows.length;
   const longText=current.rows.filter(r=>String(r.description||'').length>145).length;
