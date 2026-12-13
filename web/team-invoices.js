@@ -570,8 +570,18 @@
      delete synced.autoSaveOwnerId;delete synced.autoTicketNumber;delete synced.pendingEditorId;delete synced.uploadError;blockedFingerprint=null;
      const at=db.invoices.findIndex(i=>i.id===snapshot.id||i.cloudId===row.id);
      const same=current.id===snapshot.id;
-     const changed=same&&fingerprint(current)!==submitted;
-     if(same&&changed){
+     const retained=at>=0?db.invoices[at]:null;
+     const changed=same?fingerprint(current)!==submitted:Boolean(retained&&fingerprint(retained)!==submitted);
+     if(changed&&!same){
+       // Next Invoice may have retained newer edits and moved on while this save was in flight.
+       const pending=structuredClone(retained);
+       if(pending.number===snapshot.number)pending.number=synced.number;
+       else pending.manualTicketNumber=true;
+       for(const k of ['cloudId','cloudOwnerId','cloudVersion','cloudSyncedAt'])pending[k]=synced[k];
+       pending.cloudSyncPending=true;pending.pendingEditorId=account;
+       delete pending.autoSaveOwnerId;
+       if(at>=0)db.invoices[at]=pending;else db.invoices.unshift(pending);
+     }else if(same&&changed){
        // Keep edits typed during the request; only adopt server identity/version.
        if(current.number===snapshot.number)current.number=synced.number;
        else current.manualTicketNumber=true;
@@ -589,15 +599,16 @@
      if(rowAt>=0)teamRows[rowAt]=row;else teamRows.unshift(row);
      try{persist();savedList();showTeam()}catch(error){console.error(error)}
      const message=changed?'New changes pending autosave':'Saved to team library · Invoice '+row.invoice_number;
-     tell(message);editorStatus.textContent=message;
+     tell(message);if(same)editorStatus.textContent=message;
      if(manual)toast('Invoice saved successfully for '+row.employee_name);
      return true;
    }catch(error){
      if(cloud.user?.id!==account||!cloud.profile?.active)return false;
-     clearTimeout(autoTimer);blockedFingerprint=fingerprint(current);lastLocalSaveOk=persist()!==false;clearTimeout(autoTimer);console.error(error);
-     const local=db.invoices.find(i=>i.id===snapshot.id);if(local){local.uploadError=error?.message||'Unknown error';lastLocalSaveOk=persist()!==false;clearTimeout(autoTimer)}
+     if(current.id===snapshot.id){clearTimeout(autoTimer);blockedFingerprint=fingerprint(current);}
+     lastLocalSaveOk=persist()!==false;console.error(error);
+     const local=db.invoices.find(i=>i.id===snapshot.id);if(local){local.uploadError=error?.message||'Unknown error';lastLocalSaveOk=persist()!==false;if(current.id===snapshot.id)clearTimeout(autoTimer)}
      const message='Not saved online: '+(error?.message||'Unknown error')+(lastLocalSaveOk?'. Local copy retained; upload pending.':'. Device storage unavailable — export a backup now.');
-     tell(message);editorStatus.textContent=message;toast(message);
+     tell(message);if(current.id===snapshot.id){editorStatus.textContent=message;toast(message)}
      try{savedList()}catch(e){console.error(e)}
      return false;
    }finally{button.textContent='Save invoice';lockEditor()}
@@ -634,6 +645,22 @@
  }
  window.SteelRockAutoSave={
    flush:flushSave,leave:leaveInvoice,
+   // Next Invoice must not block on a network request or a background upload.
+   retainForNext(){
+     if(deletingTicket||!cloud.profile?.active)return false;
+     clearTimeout(autoTimer);
+     rememberOwnTicket();
+     if(!readonly()&&ownLocal(current)&&meaningful(current)){
+       if(current.pendingEditorId&&current.pendingEditorId!==cloud.user?.id){toast('Pending edits belong to another account. Review them before continuing.');return false}
+       if(!String(current.number||'').trim()){toast('Enter a ticket number before continuing.');return false}
+       calc();
+       if(needsSave()||current.cloudSyncPending){stash(current);clearTimeout(autoTimer);if(!lastLocalSaveOk)return false;}
+       else if(persist()===false)return false;
+     }else if(persist()===false)return false;
+     clearTimeout(autoTimer);return true;
+   },
+   cachedRows(){return teamRows.slice()},
+   uploadRetained(){schedulePendingUpload()},
    changed(){rememberOwnTicket();updatePendingUploadLabel();schedulePendingUpload();clearTimeout(autoTimer);if(needsSave()&&fingerprint(current)!==blockedFingerprint){$('status').textContent='Changes pending · autosaving…';autoTimer=setTimeout(()=>flushSave(false),1800)}},
    stash(){if(needsSave())stash(current)}
  };
