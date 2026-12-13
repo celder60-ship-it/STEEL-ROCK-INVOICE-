@@ -555,10 +555,13 @@ function isOwnTicketSource(inv,ownerId,ownerName){
 function hasTicketDescription(inv){
  return Array.isArray(inv?.rows)&&inv.rows.some(r=>r&&!isFuelRow(r)&&String(r.description??'').trim());
 }
-function latestDescriptionSource(sharedRows,ownerId,ownerName,includePending=false){
+function hasTicketCarryForward(inv){
+ return Boolean(inv&&(['customer','address','contact','location','po','terms'].some(k=>String(inv[k]??'').trim())||inv.rows?.some(r=>r&&!isFuelRow(r)&&['description','price','unit','qty'].some(k=>String(r[k]??'').trim()))));
+}
+function latestDescriptionSource(sharedRows,ownerId,ownerName,includePending=false,carryForward=false){
  const candidates=new Map();
  const add=(inv,stamp,prefer=false)=>{
-   if(!hasTicketDescription(inv)||!isOwnTicketSource(inv,ownerId,ownerName))return;
+   if(!(carryForward?hasTicketCarryForward(inv):hasTicketDescription(inv))||!isOwnTicketSource(inv,ownerId,ownerName))return;
    const key=inv.cloudId||inv.id;
    const time=Date.parse(stamp||inv.date||'')||0;
    const previous=candidates.get(key);
@@ -578,8 +581,8 @@ function latestDescriptionSource(sharedRows,ownerId,ownerName,includePending=fal
 function selectNextTicketSource(openTicket,sharedRows,ownerId,ownerName){
  // Next Invoice continues the ticket the employee is actually working on.
  // A background upload or a more recently edited older invoice must not replace it.
- if(isOwnTicketSource(openTicket,ownerId,ownerName)&&hasTicketDescription(openTicket))return openTicket;
- return latestDescriptionSource(sharedRows,ownerId,ownerName,true);
+ if(isOwnTicketSource(openTicket,ownerId,ownerName)&&hasTicketCarryForward(openTicket))return openTicket;
+ return latestDescriptionSource(sharedRows,ownerId,ownerName,true,true);
 }
 function localTicketDate(now=new Date()){
  return String(now.getFullYear()).padStart(4,'0')+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
@@ -593,7 +596,7 @@ function buildPreviousTicketDraft(source,sharedRows,employeeName){
  const confirmed=shared.map(row=>numeric(row.invoice_number));
  const pending=db.invoices.filter(inv=>!inv.cloudId&&inv.cloudSyncPending&&!shared.some(row=>inv.id&&row.data?.id===inv.id)).map(inv=>numeric(inv.number));
  const localConfirmed=shared.length?[]:db.invoices.filter(inv=>inv.cloudId&&!inv.cloudSyncPending).map(inv=>numeric(inv.number));
- const highest=Math.max(3958,numeric(source.number),...confirmed,...pending,...localConfirmed);
+ const highest=Math.max(3958,numeric(source.number),numeric(db.lastTeamInvoiceNumber),...confirmed,...pending,...localConfirmed);
  draft.number=String(highest+1).padStart(5,'0');
  draft.manualTicketNumber=true;
  draft.autoTicketNumber=true;
@@ -622,28 +625,49 @@ let creatingPrevious=false;
 async function newFromPreviousTicket(){
  if(creatingPrevious)return;
  const cloud=window.SteelRockCloud;
- if(!cloud?.profile){toast('Sign in to create an invoice from a previous ticket.');return}
+ if(!cloud?.profile?.active){toast('Sign in before creating the next invoice.');return}
  creatingPrevious=true;
- const buttons=[$('#newPrevious'),$('#floatingNextInvoice')];buttons.forEach(b=>b.disabled=true);
+ const buttons=[$('#newPrevious'),$('#floatingNextInvoice')].filter(Boolean);
+ const labels=buttons.map(b=>b.textContent);
+ buttons.forEach(b=>{b.disabled=true;b.textContent='Creating ticket…'});
+ const account=cloud.user?.id,employeeName=cloud.profile.display_name;
+ const stillCurrent=()=>cloud.profile?.active&&cloud.user?.id===account;
  try{
-   const account=cloud.user?.id,employeeName=cloud.profile.display_name;
-   const before=structuredClone(current);
-   if(window.SteelRockAutoSave&&!(await window.SteelRockAutoSave.leave()))return;
-   if(!cloud.profile?.active||cloud.user?.id!==account)return;
-   // Use the post-save number if available, but preserve the working content.
-   const openTicket=current.id===before.id&&hasTicketDescription(current)?structuredClone(current):before;
-   let shared=[];try{shared=await cloud.listInvoices()}catch(error){console.warn('Using local invoice history',error)}
-   if(!cloud.profile?.active||cloud.user?.id!==account)return;
-   const source=selectNextTicketSource(openTicket,shared,account,employeeName);
-   if(!source){toast('No previous invoice with job descriptions found for your account. Open your previous ticket and tap Next Invoice. No new invoice was created.');return}
-   if(!confirm('Continue ticket '+source.number+(source.customer?' — '+source.customer:'')+(source.location?' / '+source.location:'')+'? Copy all job details, descriptions, rates and units. Hotel and fuel quantities default to 1; other quantities will be blank.'))return;
-   if(!cloud.profile?.active||cloud.user?.id!==account)return;
-   current=buildPreviousTicketDraft(source,shared,employeeName);
-   window.SteelRockUI?.workspace();
-   render();persist();
-   toast('New ticket '+current.number+' copied from '+source.number+'. Job details retained. Hotel quantity set to 1. Enter other quantities.');
+   const auto=window.SteelRockAutoSave;
+   // A tap saves the previous ticket locally first. Its network upload can
+   // finish separately; iOS WebViews need no window.confirm() support.
+   if(auto?.retainForNext){if(!auto.retainForNext())return}
+   else if(auto&&!(await auto.leave()))return;
+   if(!stillCurrent())return;
+   const before=structuredClone(current),beforeId=current.id;
+   let shared=auto?.cachedRows?.()||[];
+   let source=selectNextTicketSource(before,shared,account,employeeName);
+   if(!source&&navigator.onLine!==false){
+     // Only consult the server if we have no usable local or cached source.
+     let timeout;
+     try{
+       const loaded=await Promise.race([cloud.listInvoices(),new Promise(resolve=>{timeout=setTimeout(()=>resolve(null),2500)})]);
+       if(Array.isArray(loaded))shared=loaded;
+     }catch(error){console.warn('Using local ticket history',error)}
+     finally{clearTimeout(timeout)}
+     if(!stillCurrent()||current.id!==beforeId){toast('Current ticket changed. Tap Next Invoice again.');return}
+     source=selectNextTicketSource(current,shared,account,employeeName);
+   }
+   const hasSource=Boolean(source);
+   if(!source){
+     // First-time test accounts may have no previous job. Never copy another
+     // employee's details, and don't upload the empty preceding ticket.
+     source=fresh();source.number=before.number||source.number;source.employeeName=employeeName;source.autoSaveOwnerId=account;
+   }
+   const previous=current;
+   const next=buildPreviousTicketDraft(source,shared,employeeName);
+   current=next;
+   if(persist()===false){current=previous;render();toast('Could not retain the next ticket on this device. Your previous ticket is still open.');return}
+   window.SteelRockUI?.workspace();render();persist();
+   auto?.uploadRetained?.();
+   toast(hasSource?'New ticket '+current.number+' copied from '+source.number+'. Enter new work quantities.':'New ticket '+current.number+' opened. No previous job details were available to copy.');
  }catch(error){toast('Could not create invoice: '+error.message)}
- finally{creatingPrevious=false;buttons.forEach(b=>b.disabled=false)}
+ finally{creatingPrevious=false;buttons.forEach((b,i)=>{b.disabled=false;b.textContent=labels[i]})}
 }
 $('#newPrevious').onclick=newFromPreviousTicket;
 $('#floatingNextInvoice').onclick=newFromPreviousTicket;
@@ -811,4 +835,4 @@ if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostn
    q('signedInName').textContent=label;q('drawerIdentity').textContent=label;q('welcomeTitle').textContent='Welcome, '+label;q('menuInvoiceCount').textContent='Loading invoice count…';
  },closeMenu,workspace,home};
 })();
-</script><script src="cloud-config.js?v=14"></script><script src="cloud-auth.js?v=27"></script><script src="team-invoices.js?v=69"></script><script src="native-ios.js"></script><script src="invoice-export.js?v=16"></script></body></html>
+</script><script src="cloud-config.js?v=14"></script><script src="cloud-auth.js?v=27"></script><script src="team-invoices.js?v=72"></script><script src="native-ios.js"></script><script src="invoice-export.js?v=16"></script></body></html>
