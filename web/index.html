@@ -367,7 +367,7 @@ if(navigator.standalone===true&&(/iPhone|iPod|iPad/.test(navigator.userAgent)||(
     <p id="teamIdentity" class="hint"></p>
     <div class="team-actions">
       <button id="teamRefresh" type="button">Refresh shared invoices</button>
-      <button id="teamUpload" type="button">Upload local invoices</button>
+      <button id="teamUpload" type="button">Retry pending uploads</button><p id="pendingUploadStatus" class="hint" role="status" aria-live="polite">Local invoices upload automatically when connected.</p>
       <button id="teamSignOut" type="button">Sign out</button>
     </div>
     <div class="team-employees-heading">
@@ -506,7 +506,7 @@ function savedList(){
     const selected=selectingLocalTicket&&i.id===selectedLocalTicketId;
     const marker=selectingLocalTicket&&owned?'<span class="ticket-selection-mark">'+(selected?'● Selected':'○ Select')+'</span>':'';
     const selection=selectingLocalTicket?' aria-pressed="'+String(selected)+'"'+(selected?' class="ticket-selected"':'')+(!owned?' disabled':''):'';
-    return `<button type="button" data-open="${esc(i.id)}"${selection}>${marker}${esc(i.number||'Unnumbered invoice')}<small>Date: ${esc(i.date||'Not set')} · ${esc(i.customer||'No customer')}${isAdmin?' · '+money(totals(i).total):''}</small><small>Employee: ${esc(i.invoiceDisplayName||i.employeeName||'Unassigned')} · ${esc(state)}</small></button>`;
+    return `<button type="button" data-open="${esc(i.id)}"${selection}>${marker}${esc(i.number||'Unnumbered invoice')}<small>Date: ${esc(i.date||'Not set')} · ${esc(i.customer||'No customer')}${isAdmin?' · '+money(totals(i).total):''}</small><small>Employee: ${esc(i.invoiceDisplayName||i.employeeName||'Unassigned')} · ${esc(state)}</small>${i.uploadError?'<small class="pending-ticket-label">'+esc(i.uploadError)+'</small>':''}</button>`;
   }).join(''):'<p class="empty">Your saved invoices will appear here. Start with the blank form.</p>';
   window.SteelRockDashboard?.refresh();
 }
@@ -788,4 +788,4 @@ if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostn
    q('signedInName').textContent=label;q('drawerIdentity').textContent=label;q('welcomeTitle').textContent='Welcome, '+label;q('menuInvoiceCount').textContent='Loading invoice count…';
  },closeMenu,workspace,home};
 })();
-</script><script src="cloud-config.js?v=14"></script><script src="cloud-auth.js?v=26"></script><script src="team-invoices.js?v=68"></script><script src="native-ios.js"></script><script src="invoice-export.js?v=16"></script></body></html>
+</script><script src="cloud-config.js?v=14"></script><script src="cloud-auth.js?v=27"></script><script src="team-invoices.js?v=69"></script><script src="native-ios.js"></script><script src="invoice-export.js?v=16"></script></body></html>
