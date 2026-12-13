@@ -14,7 +14,7 @@
  const mine=inv=>Boolean(cloud.profile&&cloud.user?.id&&inv.cloudOwnerId===cloud.user.id);
  const isAdmin=()=>cloud.profile?.active===true&&cloud.profile.role==='employer';
  const canEdit=inv=>mine(inv)||isAdmin();
- const readonly=()=>Boolean(current.cloudId&&!canEdit(current));
+ const readonly=()=>Boolean(!cloud.profile?.active||(current.cloudId&&!canEdit(current))||(!current.cloudId&&current.autoSaveOwnerId&&current.autoSaveOwnerId!==cloud.user?.id));
  function tell(message){status.textContent=message;const login=$('loginStatus');if(login)login.textContent=message}
  function lockEditor(){
    const viewOnly=readonly();
@@ -22,7 +22,8 @@
    for(const id of ['save','delete','add','remove-last','add-fuel','add-hotel','copy-description','undo-description','settings']){
      const e=$(id);if(e)e.disabled=viewOnly;
    }
-   $('delete').disabled=Boolean(current.cloudId&&!mine(current));
+   $('delete').disabled=viewOnly||Boolean(current.cloudId&&!mine(current));
+   $('dockSave').disabled=viewOnly;
    // The printed/display name is separate from the immutable account owner.
    const nameEditable=Boolean(cloud.profile?.active&&!viewOnly&&ownLocal(current));
     $('employee-name').readOnly=!nameEditable;
@@ -35,15 +36,18 @@
    else if(current.cloudId&&!mine(current)&&isAdmin())$('status').textContent='Administrator editing · '+current.employeeName+' · original employee retained';
  }
  window.steelRockTeamReadOnly=lockEditor;
- let reconnectTimer=null,waitingForSession=false,initializingSession=true;
+ let reconnectTimer=null,waitingForSession=false,initializingSession=true,lastAccount=null;
  function setup(){
-   const active=Boolean(cloud.profile);
+   const active=Boolean(cloud.profile?.active);
+   const account=active?cloud.user?.id:null;
+   const switched=lastAccount!==account;
+   if(switched){lastAccount=account;openRequest++;refreshRequest++;teamRows=[];linkedEmployees=[];selectedEmployee=null;selectingTicket=false;selectedTicketId=null;selectingPDF=false;selectedPDFIds.clear();list.replaceChildren();$('teamEmployeeBubbles').replaceChildren();}
    const recovering=!active&&cloud.hasSession&&['retry','restoring'].includes(cloud.restoreState);
    const recovered=active&&waitingForSession;
    waitingForSession=recovering;
    clearTimeout(reconnectTimer);
    if(recovering)reconnectTimer=setTimeout(()=>{void retrySavedSession()},5000);
-   if(active&&!isAdmin()&&((current.cloudId&&!mine(current))||(!current.cloudId&&current.autoSaveOwnerId&&current.autoSaveOwnerId!==cloud.user?.id))){current=fresh();current.employeeName=cloud.profile.display_name;render();persist()}
+   if(active&&((current.cloudId&&!canEdit(current))||(!current.cloudId&&((current.autoSaveOwnerId&&current.autoSaveOwnerId!==account)||(!current.autoSaveOwnerId&&current.employeeName&&String(current.employeeName).trim().toLowerCase()!==String(cloud.profile.display_name).trim().toLowerCase()))))){current=fresh();current.employeeName=cloud.profile.display_name;render();persist()}
    $('teamLogin').hidden=active||recovering;
    $('teamAccount').hidden=!active;
    $('sessionRecovery').hidden=!recovering;
@@ -59,7 +63,7 @@
    }else tell(recovering?'Restoring your saved login. Check your internet connection; the app will retry automatically.':'Enter your employee ID and access code to view the team invoice library.');
    window.SteelRockUI?.setAuthenticated(active,cloud.profile?.display_name);
    lockEditor();
-   if(recovered&&!initializingSession){void refresh().then(()=>window.SteelRockAutoSave?.changed())}
+   if(active&&(recovered||switched)&&!initializingSession){void refresh().then(()=>window.SteelRockAutoSave?.changed())}
  }
  async function retrySavedSession(){
    if(!cloud.hasSession||cloud.profile)return;
@@ -309,15 +313,17 @@
  }
  let openRequest=0;
  async function openTeam(row,requiredOwner=null){
-   if(requiredOwner&&(cloud.user?.id!==requiredOwner||row.created_by!==requiredOwner))return;
+   const account=cloud.user?.id;
+   const allowed=r=>Boolean(cloud.profile?.active&&cloud.user?.id===account&&(isAdmin()||r.created_by===account)&&(!requiredOwner||r.created_by===requiredOwner));
+   if(!allowed(row))return;
    const request=++openRequest;
    if(!(await leaveInvoice()))return;
-   if(request!==openRequest||(requiredOwner&&cloud.user?.id!==requiredOwner))return;
+   if(request!==openRequest||!allowed(row))return;
    const pending=db.invoices.find(inv=>inv.cloudSyncPending&&(inv.cloudId===row.id||(!inv.cloudId&&inv.id===row.data?.id&&ownLocal(inv)&&row.created_by===cloud.user?.id)));
    if(pending&&(!requiredOwner||belongsToAccount(pending,requiredOwner))){current=structuredClone(pending);window.SteelRockUI?.workspace();render();persist();toast('Opened local changes — cloud upload pending.');return;}
    let latest=row;
-   try{latest=await cloud.getInvoice(row.id)}catch(error){tell('Opening last loaded invoice: '+error.message)}
-   if(request!==openRequest||(requiredOwner&&(cloud.user?.id!==requiredOwner||latest.created_by!==requiredOwner)))return;
+   try{latest=await cloud.getInvoice(row.id)}catch(error){if(error.status||error.code||/not available|sign in|access|changed/i.test(error.message))throw error;tell('Opening last loaded invoice: '+error.message)}
+   if(request!==openRequest||!allowed(latest))return;
    if(latest.id!==row.id)throw new Error('Invoice identity did not match your selection.');
    current=cloud.normalize(latest);
    if(!current.id)current.id=latest.id;
@@ -370,7 +376,7 @@
      'soldBy','terms','fob','via','notes'];
    const untouched=!current.manualTicketNumber&&!current.cloudId&&!db.invoices.some(i=>i.id===current.id)&&
      blankFields.every(k=>!String(current[k]||'').trim())&&
-     Array.isArray(current.rows)&&current.rows.every(r=>r?.formula==='fuel15'||
+     Array.isArray(current.rows)&&current.rows.every(r=>isFuelRow(r)||
        ['qty','description','price','unit'].every(k=>!String(r?.[k]||'').trim()));
    if(untouched&&/^\d+$/.test(String(current.number||''))){
      const recommended=nextNumber();
@@ -386,22 +392,26 @@
      persist();
    }
  }
+ let refreshRequest=0;
  async function refresh(){
-   if(!cloud.profile)return;
+   if(!cloud.profile?.active)return;
+   const request=++refreshRequest,account=cloud.user?.id;
+   const stillCurrent=()=>request===refreshRequest&&cloud.profile?.active&&cloud.user?.id===account;
    tell('Loading employees and shared invoices…');
    try{
      const [invoices,employees]=await Promise.allSettled([
        cloud.listInvoices(),cloud.listEmployees()
      ]);
+     if(!stillCurrent())return;
      if(invoices.status!=='fulfilled')throw invoices.reason;
-     teamRows=invoices.value;
+     teamRows=invoices.value.filter(row=>isAdmin()||row.created_by===account);
      linkedEmployees=employees.status==='fulfilled'?employees.value:[];
      reconcileSavedInvoiceNumbers();
      showTeam();
      tell(employees.status==='fulfilled'?
        'Employees and invoices updated · '+new Date().toLocaleTimeString():
        'Invoices updated. Linked employee names could not be loaded; showing saved invoice creators.');
-   }catch(error){$('menuInvoiceCount').textContent='Invoice count unavailable';tell('Could not refresh shared invoices: '+error.message);console.error(error)}
+   }catch(error){if(!stillCurrent())return;$('menuInvoiceCount').textContent='Invoice count unavailable';tell('Could not refresh shared invoices: '+error.message);console.error(error)}
  }
  const oldSave=$('save').onclick;
  let savePromise=null,autoTimer=null,lastLocalSaveOk=true,blockedFingerprint=null,deletingTicket=false;
@@ -410,7 +420,8 @@
    if(!inv)return '';
    const copy={...inv};
    for(const k of ['cloudId','cloudOwnerId','cloudVersion','cloudSyncedAt','cloudSyncPending','localSavedAt','manualTicketNumber','descriptionBeforeCopy','descriptionBeforeCopyCount','autoSaveOwnerId','autoTicketNumber'])delete copy[k];
-   return JSON.stringify(copy);
+   const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().filter(k=>value[k]!==undefined).map(k=>[k,canonical(value[k])])):value;
+   return JSON.stringify(canonical(copy));
  };
  const ownLocal=inv=>inv.cloudId?canEdit(inv):inv.autoSaveOwnerId?inv.autoSaveOwnerId===cloud.user?.id:(!inv.employeeName||String(inv.employeeName).trim().toLowerCase()===String(cloud.profile?.display_name||'').trim().toLowerCase());
  // Dashboard Current Ticket is personal, independent of administrator edit permission.
@@ -499,6 +510,7 @@
    if(!current.cloudId||mine(current))current.employeeName=cloud.profile.display_name;
    db.employeeName=cloud.profile.display_name;
    calc();
+   const account=cloud.user?.id;
    const snapshot=stash(current),submitted=fingerprint(snapshot),button=$('save'),editorStatus=$('status');
    button.disabled=true;button.textContent='Saving…';
    tell('Saving invoice to the shared team library…');editorStatus.textContent='Saving invoice…';
@@ -521,6 +533,7 @@
        }else throw Error('Ticket '+snapshot.number+' already exists. Your edits are retained locally. Open this pending invoice and press Save Invoice to resolve the number, or enter a different ticket number.');
      }
      if(!row?.id)throw Error('The server did not return a saved invoice.');
+     if(cloud.user?.id!==account||!cloud.profile?.active)return false;
      const synced=cloud.normalize(row);
      if(!synced.id)synced.id=snapshot.id;
      delete synced.autoSaveOwnerId;delete synced.autoTicketNumber;blockedFingerprint=null;
@@ -548,8 +561,9 @@
      if(manual)toast('Invoice saved successfully for '+row.employee_name);
      return true;
    }catch(error){
+     if(cloud.user?.id!==account||!cloud.profile?.active)return false;
      clearTimeout(autoTimer);blockedFingerprint=fingerprint(current);lastLocalSaveOk=persist()!==false;clearTimeout(autoTimer);console.error(error);
-     const message='Not saved online: '+(error?.message||'Unknown error')+'. Local copy retained; upload pending.';
+     const message='Not saved online: '+(error?.message||'Unknown error')+(lastLocalSaveOk?'. Local copy retained; upload pending.':'. Device storage unavailable — export a backup now.');
      tell(message);editorStatus.textContent=message;toast(message);
      try{savedList()}catch(e){console.error(e)}
      return false;
@@ -587,7 +601,7 @@
  }
  window.SteelRockAutoSave={
    flush:flushSave,leave:leaveInvoice,
-   changed(){rememberOwnTicket();clearTimeout(autoTimer);if(needsSave()&&fingerprint(current)!==blockedFingerprint)autoTimer=setTimeout(()=>flushSave(false),1800)},
+   changed(){rememberOwnTicket();clearTimeout(autoTimer);if(needsSave()&&fingerprint(current)!==blockedFingerprint){$('status').textContent='Changes pending · autosaving…';autoTimer=setTimeout(()=>flushSave(false),1800)}},
    stash(){if(needsSave())stash(current)}
  };
  $('save').onclick=()=>flushSave(true);
@@ -692,10 +706,11 @@
  const oldDuplicate=$('duplicate').onclick;
  $('duplicate').onclick=async()=>{
    if(!(await leaveInvoice()))return;
-   oldDuplicate();
+   if(!cloud.profile?.active)return;
+   const duplicate=structuredClone(current);duplicate.id=uid();duplicate.number=nextNumber();current=duplicate;
    for(const property of ['cloudId','cloudOwnerId','cloudVersion','cloudSyncedAt','cloudSyncPending','manualTicketNumber','autoSaveOwnerId','autoTicketNumber'])delete current[property];
-   if(cloud.profile){current.employeeName=cloud.profile.display_name;current.autoSaveOwnerId=cloud.user.id;current.soldBy=cloud.profile.display_name;delete current.invoiceDisplayName;}
-   render();persist();
+   if(cloud.profile){current.employeeName=cloud.profile.display_name;current.autoSaveOwnerId=cloud.user.id;current.soldBy=cloud.profile.display_name;delete current.invoiceDisplayName;current.autoTicketNumber=true;}
+   render();persist();toast('Copy created with a new invoice number.');
  };
  $('teamLogin').onsubmit=async e=>{
    e.preventDefault();
@@ -759,6 +774,17 @@
      toast(result.count+' invoices exported · '+result.pages+' PDF pages');
    }catch(error){toast('Could not save selected PDF: '+error.message)}
    finally{pdfBusy=false;showTeam()}
+ };
+ window.SteelRockOpenLocal=async id=>{
+   const inv=db.invoices.find(i=>i.id===id),account=cloud.user?.id;
+   if(!inv||!cloud.profile?.active||!ownLocal(inv)){toast('This ticket is not available for this account.');return}
+   if(inv.cloudId&&!inv.cloudSyncPending){
+     try{const row=await cloud.getInvoice(inv.cloudId);if(cloud.user?.id!==account)return;await openTeam(row);return}
+     catch(error){if(error.status||/not available|sign in|access|changed/i.test(error.message)){toast('This shared ticket is no longer available. Refresh the invoice folder.');return}}
+   }
+   if(!(await leaveInvoice())||cloud.user?.id!==account||!ownLocal(inv))return;
+   current=structuredClone(db.invoices.find(i=>i.id===id)||inv);
+   current.business={...db.business,...(current.business||{})};window.SteelRockUI?.workspace();render();persist();lockEditor();
  };
  window.SteelRockCancelSelection=()=>{selectingTicket=false;selectedTicketId=null;if(!pdfBusy){selectingPDF=false;selectedPDFIds.clear()}if(cloud.profile)showTeam()};
  $('teamRefresh').onclick=refresh;
