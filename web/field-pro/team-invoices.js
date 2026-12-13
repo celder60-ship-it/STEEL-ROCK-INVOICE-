@@ -1004,6 +1004,12 @@
  }
  $('teamUpload').onclick=()=>uploadLocalQueue(true);
  setInterval(()=>{if(cloud.profile?.active&&navigator.onLine!==false&&db.invoices.some(inv=>eligiblePending(inv)))void uploadLocalQueue(false)},45000);
+ $('requestAccountDeletion').onclick=async()=>{
+   if(!cloud.profile?.active)return;
+   if(!(await window.SteelRockQuestion('Request permanent deletion of your login and personal account data? Your company administrator will process this request. Invoices may need to be retained for legal business records.',{ok:'Request deletion'})))return;
+   try{await cloud.requestAccountDeletion();toast('Account deletion request submitted to your company administrator.');tell('Your account deletion request is pending with your company administrator.')}
+   catch(error){toast('Could not submit request: '+error.message)}
+ };
  $('teamSignOut').onclick=async()=>{
    if(pendingUploadPromise)await pendingUploadPromise;
    if(!(await flushSave(false))&&!(await window.SteelRockQuestion('Current invoice is saved locally only. Sign out anyway?',{ok:'Sign out'})))return;
