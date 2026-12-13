@@ -23,7 +23,8 @@
      const e=$(id);if(e)e.disabled=viewOnly;
    }
    $('delete').disabled=Boolean(current.cloudId&&!mine(current));
-   $('employee-name').readOnly=Boolean(cloud.profile)||viewOnly;
+   // The printed/display name is separate from the immutable account owner.
+   $('employee-name').readOnly=!cloud.profile?.active||viewOnly||!(current.cloudId?mine(current):ownLocal(current));
    // A colleague's invoice remains printable/exportable even when not editable.
    if(viewOnly)$('status').textContent='Team invoice · view only · original employee or administrator can edit';
    else if(current.cloudId&&!mine(current)&&isAdmin())$('status').textContent='Administrator editing · '+current.employeeName+' · original employee retained';
@@ -251,7 +252,7 @@
    list.replaceChildren();
    const query=$('teamSearch').value.trim().toLowerCase();
    const scoped=selectedEmployee===null?teamRows:teamRows.filter(row=>row.created_by===selectedEmployee);
-   const visible=scoped.filter(row=>[row.employee_name,row.invoice_number,row.data?.customer,row.data?.date,row.data?.location]
+   const visible=scoped.filter(row=>[row.employee_name,row.data?.invoiceDisplayName,row.invoice_number,row.data?.customer,row.data?.date,row.data?.location]
      .some(v=>String(v||'').toLowerCase().includes(query))).sort((a,b)=>cloud.compareInvoiceDates(b,a));
    syncTicketSelection(visible);
    $('teamCount').textContent=scoped.length+' invoice'+(scoped.length===1?'':'s')+
@@ -276,7 +277,7 @@
      const info=document.createElement('small');
      info.textContent='Date: '+workDateLabel(row.data?.date)+' · '+(row.data?.customer||'No customer');
      const who=document.createElement('small');
-     who.textContent='Employee: '+(row.employee_name||'Unassigned')+
+     who.textContent='Employee: '+(row.data?.invoiceDisplayName||row.employee_name||'Unassigned')+
        (row.created_by===cloud.user?.id?' · Yours':isAdmin()?' · Edit as administrator':' · View only');
      b.append(title,info,who);
      if(selectingPDF){
@@ -644,6 +645,8 @@
    const prior=current.id;oldNew();
    if(current.id!==prior&&cloud.profile){
      current.employeeName=cloud.profile.display_name;
+     current.autoSaveOwnerId=cloud.user.id;
+     current.soldBy=cloud.profile.display_name;
      render();persist();
    }
  };
@@ -652,7 +655,7 @@
    if(!(await leaveInvoice()))return;
    oldDuplicate();
    for(const property of ['cloudId','cloudOwnerId','cloudVersion','cloudSyncedAt','cloudSyncPending','manualTicketNumber','autoSaveOwnerId','autoTicketNumber'])delete current[property];
-   if(cloud.profile)current.employeeName=cloud.profile.display_name;
+   if(cloud.profile){current.employeeName=cloud.profile.display_name;current.autoSaveOwnerId=cloud.user.id;current.soldBy=cloud.profile.display_name;delete current.invoiceDisplayName;}
    render();persist();
  };
  $('teamLogin').onsubmit=async e=>{
