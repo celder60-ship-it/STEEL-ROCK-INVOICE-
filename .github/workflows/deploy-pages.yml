@@ -38,6 +38,17 @@ jobs:
           test -s web/cloud-auth.js
           test -s web/team-invoices.js
           test ! -e web/employer/index.html
+      - name: Exclude commercial product from Steel Rock production origin
+        run: |
+          rm -rf web/field-pro
+          mkdir -p web/field-pro
+          cat > web/field-pro/index.html <<'HTML'
+          <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Separate application</title></head><body><main><h1>Commercial preview retired</h1><p>Field Invoice Pro is distributed separately and must be hosted on its own HTTPS origin. Use the standalone application package.</p></main></body></html>
+          HTML
+          cat > web/field-pro/sw.js <<'JS'
+          self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));
+          self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith('field-invoice-pro-static-'))await caches.delete(key);await self.registration.unregister();for(const c of await self.clients.matchAll({type:'window'}))if(c.url.startsWith(self.registration.scope))await c.navigate(self.registration.scope)})()));
+          JS
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ./web
