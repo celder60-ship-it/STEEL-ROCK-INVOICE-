@@ -4,7 +4,7 @@ A standalone, rebrandable Canadian field-service invoice web application. It is 
 
 ## Deployment and first use
 
-1. Download/copy **only this directory** (the workflow artifact "Field-Invoice-Pro-standalone-web-app" contains it). Serve it over HTTPS at a dedicated domain or subdomain per customer. For example, `https://invoices.yourcompany.example/`. The shared preview URL is for evaluation, not the recommended production origin.
+1. Download/copy **only this directory** (the workflow artifact "Field-Invoice-Pro-standalone-web-app" contains it). Serve it over HTTPS at a dedicated domain or subdomain per customer. For example, `https://invoices.yourcompany.example/`. The original shared-origin preview has been retired. Do not deploy on that origin.
 2. The purchasing company creates a new Supabase project in its own organization. It is responsible for project hosting and backups. Do not use the existing Steel Rock project or reuse another customer's project.
 3. Open the app. Its first-run wizard requests a project URL and publishable/anon key, legal company name, address, billing email, phone, tax registration, logo, tax percentage, payment terms, default fuel/hotel/subsistence charges, owner's name/email and starting ticket number.
 4. In that project's Auth settings enable email verification and configure SMTP/email delivery, minimum password length, allowed redirect URLs and the deployed app URL. Use actual email addresses controlled by each employee. **Do not disable email confirmation**: verified email is the invitation trust boundary.
@@ -37,3 +37,6 @@ Not included in this beta: payment processing/licence enforcement, customer bill
 - Configure database backups, recovery procedures, data retention, company-specific privacy policy and terms, HTTPS hosting and customer support.
 - Verify the product name/brand and licensing rights before marketing. Field Invoice Pro is a working product name, not a trademark clearance.
 - Decide pricing and licensing. No payments or customer accounts are provisioned or charged by this package.
+
+## Store preparation (V2)
+The package has a separate Capacitor project and native app identity. Native release signing, developer accounts, store review and the independent HTTPS domain are not yet configured. The app now offers an account deletion request inside the menu and a public privacy/data-rights page. **The company's responsible administrator must actually fulfill the request**, including account removal, retention of required accounting records, owner transfer if necessary, and communicating completion. Do not claim this manual workflow has been approved by Apple or Google. The current schema references authentication users for historical invoice ownership; before deleting an Auth user, the project administrator must design a retention-preserving archival/removal procedure and validate it on a staging copy. Do not remove accounting records or identity references indiscriminately. App Store and Play Store review require a functional deletion pathway, real privacy contact and test login; completion of this workflow remains a launch gate.
