@@ -498,7 +498,7 @@
  $('homeNew').onclick=openPersonalTicket;
  const savedVersion=inv=>db.invoices.find(i=>i.id===inv.id||(inv.cloudId&&i.cloudId===inv.cloudId));
  function needsSave(inv=current){
-   if(deletingTicket||!cloud.profile||!ownLocal(inv)||!meaningful(inv)||!String(inv.number||'').trim())return false;
+   if(deletingTicket||!cloud.profile||!ownLocal(inv)||(inv.pendingEditorId&&inv.pendingEditorId!==cloud.user?.id)||!meaningful(inv)||!String(inv.number||'').trim())return false;
    const previous=savedVersion(inv)|| (inv.cloudId?(()=>{const row=teamRows.find(r=>r.id===inv.cloudId);return row?cloud.normalize(row):null})():null);
    return Boolean(inv.cloudSyncPending||previous?.cloudSyncPending||!previous?.cloudId||fingerprint(inv)!==fingerprint(previous));
  }
@@ -516,7 +516,7 @@
  async function uploadSnapshot(snapshot,manual=false){
    const account=cloud.user?.id;
    const check=()=>{if(!cloud.profile?.active||cloud.user?.id!==account)throw Error('Sign-in changed. Upload stopped.')};
-   const compare=(row)=>{const remote=cloud.normalize(row);const local={...snapshot};if(!snapshot.cloudId&&!snapshot.manualTicketNumber)local.number=remote.number;return fingerprint(remote)===fingerprint(local)};
+   const compare=(row)=>{const remote=cloud.normalize(row);const local={...snapshot};if(!snapshot.cloudId&&(!snapshot.manualTicketNumber||snapshot.autoTicketNumber))local.number=remote.number;return fingerprint(remote)===fingerprint(local)};
    let same;
    if(!snapshot.cloudId){
      const shared=await cloud.listInvoices();check();
@@ -595,6 +595,7 @@
    }catch(error){
      if(cloud.user?.id!==account||!cloud.profile?.active)return false;
      clearTimeout(autoTimer);blockedFingerprint=fingerprint(current);lastLocalSaveOk=persist()!==false;clearTimeout(autoTimer);console.error(error);
+     const local=db.invoices.find(i=>i.id===snapshot.id);if(local){local.uploadError=error?.message||'Unknown error';lastLocalSaveOk=persist()!==false;clearTimeout(autoTimer)}
      const message='Not saved online: '+(error?.message||'Unknown error')+(lastLocalSaveOk?'. Local copy retained; upload pending.':'. Device storage unavailable — export a backup now.');
      tell(message);editorStatus.textContent=message;toast(message);
      try{savedList()}catch(e){console.error(e)}
@@ -860,6 +861,7 @@
        const key=fingerprint(inv),prior=uploadBackoff.get(id);
        if(!manual&&prior?.fingerprint===key&&Date.now()<prior.retryAt)continue;
        if(current.id===id){
+         if(!manual&&blockedFingerprint===fingerprint(current))blockedFingerprint=null;
          const ok=await flushSave(manual);
          if(ok&&!current.cloudSyncPending&&current.cloudId){done++;uploadBackoff.delete(id)}
          else{failed++;uploadBackoff.set(id,{fingerprint:fingerprint(current),retryAt:Date.now()+60000})}
