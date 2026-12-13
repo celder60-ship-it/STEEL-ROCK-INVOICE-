@@ -50,6 +50,16 @@
     if(!res.ok)throw authError(typeof data==='object'?(data?.message||data?.error_description||data?.error||'Cloud request failed'):String(data||res.statusText),data?.error_code||data?.code,res.status);
     return data;
   }
+  let identityPromise=null;
+  async function verifyInstallation(){
+    if(!configured)throw authError('Connect your own company project first.');
+    if(!identityPromise)identityPromise=request('/rest/v1/rpc/fip_installation_identity',{method:'POST',body:{},token:false}).then(data=>{
+      if(data?.product!=='field-invoice-pro'||data.schema_version!==2)throw authError('This is not a compatible Field Invoice Pro company database. Install the current schema first.');
+      return true;
+    }).catch(error=>{identityPromise=null;throw authError('Company database verification failed: '+error.message)});
+    return identityPromise;
+  }
+  async function requestAccountDeletion(){requireProfile();return request('/rest/v1/rpc/fip_request_account_deletion',{method:'POST',body:{}})}
   async function getToken(){
     adoptStored();
     if(!session?.access_token)throw authError('Sign in to sync invoices.');
@@ -106,6 +116,7 @@
     return email;
   }
   async function signInWithEmployeeId(employeeId,accessCode){
+    await verifyInstallation();
     const email=normalizeEmployeeId(employeeId),password=String(accessCode||'');
     const response=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password},token:false});
     if(!response?.access_token||!response?.refresh_token)throw authError('Invalid email or password.');
@@ -115,15 +126,18 @@
     }
   }
   async function signUp(email,password){
+    await verifyInstallation();
     email=normalizeEmployeeId(email);password=String(password||'');
     if(password.length<12)throw authError('Use a password with at least 12 characters.');
-    const redirect=new URL('./',location.href).href;
-    const response=await request('/auth/v1/signup?redirect_to='+encodeURIComponent(redirect),{method:'POST',body:{email,password},token:false});
+    // A native install uses the project's configured HTTPS Site URL, not a local WebView URL.
+    const isNative=window.Capacitor?.isNativePlatform?.()===true;
+    const suffix=isNative?'':'?redirect_to='+encodeURIComponent(new URL('./',location.href).href);
+    const response=await request('/auth/v1/signup'+suffix,{method:'POST',body:{email,password},token:false});
     if(response?.access_token)throw authError('Your project may have email confirmation disabled. Ask the owner to enable verified email sign-up before using the app.');
     return true;
   }
   async function rpc(name,body={}){
-    requireProfile();if(!['fip_invite_employee','fip_members','fip_set_member','fip_update_company'].includes(name))throw authError('Unknown company action.');
+    requireProfile();if(!['fip_invite_employee','fip_members','fip_set_member','fip_update_company','fip_deletion_requests'].includes(name))throw authError('Unknown company action.');
     if(profile.role!=='employer')throw authError('Administrator access required.');
     return request('/rest/v1/rpc/'+name,{method:'POST',body});
   }
@@ -133,7 +147,7 @@
     if(restorePromise)return restorePromise;
     const revision=epoch;
     restorePromise=(async()=>{
-      try{await getToken();return await fetchProfile()}
+      try{await verifyInstallation();await getToken();return await fetchProfile()}
       catch(error){
         if(epoch!==revision)return null;
         console.warn('Cloud sign-in needs attention:',error.message);
@@ -251,7 +265,7 @@
     return inv;
   }
   window.SteelRockCloud={
-    configured,getToken,signInWithEmployeeId,normalizeEmployeeId,signUp,rpc,signOut,restore,listInvoices,latestOwnTicketNumber,latestOwnTicketDetails,listEmployees,compareInvoiceDates,getInvoice,saveInvoice,deleteInvoice,normalize,
+    configured,getToken,verifyInstallation,requestAccountDeletion,signInWithEmployeeId,normalizeEmployeeId,signUp,rpc,signOut,restore,listInvoices,latestOwnTicketNumber,latestOwnTicketDetails,listEmployees,compareInvoiceDates,getInvoice,saveInvoice,deleteInvoice,normalize,
     onChange(fn){listeners.push(fn)},get profile(){return profile},get company(){return company},get user(){return session?.user||null},get restoreState(){return restoreState},get hasSession(){return Boolean(session)}
   };
 })();
