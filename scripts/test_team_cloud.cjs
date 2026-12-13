@@ -218,7 +218,25 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
   await page.waitForFunction(()=>document.querySelector('[data-f=number]')?.value==='03973');
   assert.equal(await page.locator('[data-f=customer]').inputValue(),'New Customer');
   assert.equal(await page.locator('#menuToggle').getAttribute('aria-expanded'),'false','Opening a saved invoice closes the employee folder drawer');
-  // Save a repeat-job template from a real invoice, then create a fresh draft.
+  // A printed name must survive a cloud round trip without moving ticket ownership.
+   await page.locator('#menuToggle').click();
+   if(await page.locator('#menuFolders').getAttribute('open')===null)await page.locator('#menuFolders > summary').click();
+   await page.locator('#employee-name').fill('Corrected Printed Name');
+   await page.locator('#saveInvoiceName').click();
+   await page.waitForFunction(()=>document.querySelector('#employeeNameStatus')?.textContent.includes('Saved online: Corrected Printed Name'));
+   assert.equal(items[0].data.invoiceDisplayName,'Corrected Printed Name');
+   assert.equal(items[0].data.soldBy,'Corrected Printed Name');
+   assert.equal(items[0].created_by,uid);
+   assert.equal(items[0].employee_name,'Employee Alpha');
+   await page.locator('#teamList button').filter({hasText:'03973'}).click();
+   await page.locator('#menuToggle').click();
+   assert.equal(await page.locator('#employee-name').inputValue(),'Corrected Printed Name');
+   await page.locator('#useMyInvoiceName').click();
+   await page.locator('#saveInvoiceName').click();
+   await page.waitForFunction(()=>document.querySelector('#employeeNameStatus')?.textContent.includes('Saved online: Employee Alpha'));
+   assert.equal(items[0].data.soldBy,'Employee Alpha');
+   await page.locator('#menuClose').click();
+   // Save a repeat-job template from a real invoice, then create a fresh draft.
   await page.locator('#menuToggle').click();
   await page.locator('#menuTemplates > summary').click();
   await page.locator('#templateSave').click();

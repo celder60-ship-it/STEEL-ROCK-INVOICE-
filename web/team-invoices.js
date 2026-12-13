@@ -24,7 +24,12 @@
    }
    $('delete').disabled=Boolean(current.cloudId&&!mine(current));
    // The printed/display name is separate from the immutable account owner.
-   $('employee-name').readOnly=!cloud.profile?.active||viewOnly||!(current.cloudId?mine(current):ownLocal(current));
+   const nameEditable=Boolean(cloud.profile?.active&&!viewOnly&&ownLocal(current));
+    $('employee-name').readOnly=!nameEditable;
+    $('saveInvoiceName').disabled=!nameEditable;
+    $('useMyInvoiceName').disabled=!nameEditable||Boolean(current.cloudId&&!mine(current));
+    $('employeeNameTicket').textContent='Editing ticket '+(current.number||'Not assigned')+' · Owner: '+(current.employeeName||cloud.profile?.display_name||'Unassigned');
+    if(!nameEditable)$('employeeNameStatus').textContent='Open your own ticket to change its name. Administrators can edit the printed name on shared invoices.';
    // A colleague's invoice remains printable/exportable even when not editable.
    if(viewOnly)$('status').textContent='Team invoice · view only · original employee or administrator can edit';
    else if(current.cloudId&&!mine(current)&&isAdmin())$('status').textContent='Administrator editing · '+current.employeeName+' · original employee retained';
@@ -407,7 +412,7 @@
    for(const k of ['cloudId','cloudOwnerId','cloudVersion','cloudSyncedAt','cloudSyncPending','localSavedAt','manualTicketNumber','descriptionBeforeCopy','descriptionBeforeCopyCount','autoSaveOwnerId','autoTicketNumber'])delete copy[k];
    return JSON.stringify(copy);
  };
- const ownLocal=inv=>inv.cloudId?canEdit(inv):(!inv.autoSaveOwnerId||inv.autoSaveOwnerId===cloud.user?.id)&&(!inv.employeeName||String(inv.employeeName).trim().toLowerCase()===String(cloud.profile?.display_name||'').trim().toLowerCase());
+ const ownLocal=inv=>inv.cloudId?canEdit(inv):inv.autoSaveOwnerId?inv.autoSaveOwnerId===cloud.user?.id:(!inv.employeeName||String(inv.employeeName).trim().toLowerCase()===String(cloud.profile?.display_name||'').trim().toLowerCase());
  // Dashboard Current Ticket is personal, independent of administrator edit permission.
  function belongsToAccount(inv,owner=cloud.user?.id){
    if(!inv||!owner||owner!==cloud.user?.id||!cloud.profile?.active)return false;
@@ -586,6 +591,40 @@
    stash(){if(needsSave())stash(current)}
  };
  $('save').onclick=()=>flushSave(true);
+  function setInvoiceName(value){
+    const field=$('employee-name');
+    if(field.readOnly||field.disabled||!cloud.profile?.active||!ownLocal(current))return false;
+    field.value=value;
+    field.dispatchEvent(new Event('input',{bubbles:true}));
+    return true;
+  }
+  $('useMyInvoiceName').onclick=()=>{
+    if(!setInvoiceName(cloud.profile?.display_name||''))return;
+    $('employeeNameStatus').textContent='Your name is entered. Tap Save Name to confirm.';
+  };
+  $('saveInvoiceName').onclick=async()=>{
+    const field=$('employee-name'),message=$('employeeNameStatus');
+    const name=field.value.trim(),id=current.id;
+    if(!name){message.textContent='Enter a name before saving.';field.focus();return;}
+    if(!setInvoiceName(name))return;
+    if(!meaningful(current)){
+      message.textContent=persist()?'Name saved on this draft. It will upload with the invoice.':'Could not save the name on this device.';
+      return;
+    }
+    const button=$('saveInvoiceName');button.disabled=true;
+    message.textContent='Saving name on ticket '+current.number+'…';
+    try{
+      const ok=await flushSave(true);
+      if(current.id!==id)return;
+      if(ok&&!current.cloudSyncPending&&current.invoiceDisplayName===name&&current.soldBy===name){
+        field.value=name;
+        message.textContent='Saved online: '+name+' · Ticket '+current.number;
+      }else{
+        message.textContent='Name not confirmed online. Your local edit is retained if device storage succeeded. Check invoice save status and retry.';
+      }
+    }catch(error){if(current.id===id)message.textContent='Could not confirm name: '+error.message;}
+    finally{lockEditor();}
+  };
  window.addEventListener('online',()=>flushSave(false));
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){window.SteelRockAutoSave.stash();void flushSave(false)}});
  window.addEventListener('pagehide',()=>window.SteelRockAutoSave.stash());
