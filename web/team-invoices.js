@@ -78,7 +78,7 @@
  }
  $('retrySession').onclick=retrySavedSession;
  $('useDifferentLogin').onclick=async()=>{
-   if(!confirm('Sign out of the saved login and enter a different employee ID?'))return;
+   if(!(await window.SteelRockQuestion('Sign out of the saved login and enter a different employee ID?',{ok:'Sign out'})))return;
    clearTimeout(reconnectTimer);await cloud.signOut();setup();
  };
  function savedLocal(inv){
@@ -531,7 +531,7 @@
      same=shared.find(r=>r.created_by===account&&r.data?.id===snapshot.id);
      if(same){
        if(compare(same))return same;
-       if(manual&&confirm('This invoice already exists online as ticket '+same.invoice_number+'. Apply your local edits to that saved ticket?')){
+       if(manual&&await window.SteelRockQuestion('This invoice already exists online as ticket '+same.invoice_number+'. Apply your local edits to that saved ticket?',{ok:'Apply local edits'})){
          const latest=await cloud.getInvoice(same.id);check();
          return cloud.saveInvoice({...snapshot,number:latest.invoice_number,cloudId:latest.id,cloudVersion:latest.version,cloudOwnerId:latest.created_by});
        }
@@ -550,7 +550,7 @@
      const shared=await cloud.listInvoices();check();
      same=shared.find(r=>r.created_by===account&&r.data?.id===snapshot.id);
      if(same){if(compare(same))return same;throw Error('Matching ticket '+same.invoice_number+' already exists online. Review the pending edits before saving.')}
-     if(snapshot.autoTicketNumber||manual&&confirm('Ticket '+snapshot.number+' is already in use. Save with the next available number?')){
+     if(snapshot.autoTicketNumber||manual&&await window.SteelRockQuestion('Ticket '+snapshot.number+' is already in use. Save with the next available number?',{ok:'Use next number'})){
        const retry={...snapshot};delete retry.manualTicketNumber;check();return cloud.saveInvoice(retry);
      }
      throw Error('Ticket '+snapshot.number+' already exists. Your local copy is retained. Open it and choose a different number or press Save Invoice to resolve.');
@@ -726,7 +726,7 @@
      const closed=()=>finish(false);
      yes.onclick=()=>finish(true);no.onclick=()=>finish(false);
      dialog.addEventListener('cancel',cancel);dialog.addEventListener('close',closed);
-     try{dialog.showModal()}catch(error){finish(false);toast('Could not open delete confirmation. Reopen the app and try again.')}
+     try{window.SteelRockShowDialog(dialog)}catch(error){finish(false);toast('Could not open delete confirmation. Reopen the app and try again.')}
    });
  }
  const ownDeletableLocal=inv=>Boolean(inv&&cloud.profile?.active&&belongsToAccount(inv)&&(!inv.pendingEditorId||inv.pendingEditorId===cloud.user?.id));
@@ -805,13 +805,13 @@
  };
  const oldNew=$('new').onclick;
  $('new').onclick=async()=>{
-   if(!(await leaveInvoice()))return;
+   if(!window.SteelRockAutoSave.retainForNext())return;
    const prior=current.id;oldNew();
    if(current.id!==prior&&cloud.profile){
      current.employeeName=cloud.profile.display_name;
      current.autoSaveOwnerId=cloud.user.id;
      current.soldBy=cloud.profile.display_name;
-     render();persist();
+     render();persist();window.SteelRockAutoSave.uploadRetained();
    }
  };
  const oldDuplicate=$('duplicate').onclick;
@@ -1005,8 +1005,8 @@
  setInterval(()=>{if(cloud.profile?.active&&navigator.onLine!==false&&db.invoices.some(inv=>eligiblePending(inv)))void uploadLocalQueue(false)},45000);
  $('teamSignOut').onclick=async()=>{
    if(pendingUploadPromise)await pendingUploadPromise;
-   if(!(await flushSave(false))&&!confirm('Current invoice is saved locally only. Sign out anyway?'))return;
-   if(db.invoices.some(i=>i.cloudSyncPending)&&!confirm('Some invoice changes have not uploaded. Sign out anyway?'))return;
+   if(!(await flushSave(false))&&!(await window.SteelRockQuestion('Current invoice is saved locally only. Sign out anyway?',{ok:'Sign out'})))return;
+   if(db.invoices.some(i=>i.cloudSyncPending)&&!(await window.SteelRockQuestion('Some invoice changes have not uploaded. Sign out anyway?',{ok:'Sign out'})))return;
    await cloud.signOut();
    teamRows=[];linkedEmployees=[];selectedEmployee=null;selectingTicket=false;selectedTicketIds.clear();selectingPDF=false;selectedPDFIds.clear();
    list.replaceChildren();$('teamEmployeeBubbles').replaceChildren();
