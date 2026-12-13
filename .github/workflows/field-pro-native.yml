@@ -1,0 +1,91 @@
+name: Field Invoice Pro independent native and web release
+on:
+  push:
+    branches: ['commercial-field-invoice-pro']
+    paths: ['commercial-release/**','web/field-pro/**','.github/workflows/field-pro-native.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  web-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node commercial-release/prepare-web.cjs
+          mkdir -p field-invoice-pro-release/web
+          cp -R commercial-release/www/. field-invoice-pro-release/web/
+          mkdir -p field-invoice-pro-release/native
+          cp commercial-release/{package.json,capacitor.config.json,prepare-web.cjs,make_icons.py,README.md} field-invoice-pro-release/native/
+          # The native project in the release archive resolves its web directory locally.
+          sed -i "s@path.join(here,'..','web','field-pro')@path.join(here,'..','web')@" field-invoice-pro-release/native/prepare-web.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Field-Invoice-Pro-independent-source
+          path: field-invoice-pro-release/
+          if-no-files-found: error
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: commercial-release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - run: npm install --no-audit --no-fund
+      - run: |
+          npm run prepareWeb
+          npx cap add android
+          python -m pip install Pillow
+          python make_icons.py
+          npx capacitor-assets generate --android
+          npx cap sync android
+          grep -E 'targetSdkVersion[[:space:]]*=[[:space:]]*36' android/variables.gradle
+      - run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug bundleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Field-Invoice-Pro-Android-test-APK-and-unsigned-AAB
+          path: |
+            commercial-release/android/app/build/outputs/apk/debug/*.apk
+            commercial-release/android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: commercial-release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: |
+          npm run prepareWeb
+          npx cap add ios
+          python3 -m pip install --break-system-packages Pillow
+          python3 make_icons.py
+          npx capacitor-assets generate --ios
+          npx cap sync ios
+      - run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ios-build CODE_SIGNING_ALLOWED=NO build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Field-Invoice-Pro-iOS-unsigned-simulator-build
+          path: commercial-release/ios-build/Build/Products/Release-iphonesimulator/App.app
+          if-no-files-found: error
