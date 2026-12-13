@@ -373,25 +373,16 @@
        refreshEditor=true;
      }
    }
-   const maxSharedNumber=teamRows.reduce((max,row)=>{
-     const n=Number(row.invoice_number);
-     return Number.isSafeInteger(n)&&n>=0?Math.max(max,n):max;
-   },0);
-   if(isAdmin()?maxSharedNumber!==Number(db.lastTeamInvoiceNumber||0):maxSharedNumber>Number(db.lastTeamInvoiceNumber||0)){
-     db.lastTeamInvoiceNumber=maxSharedNumber;
-     changed=true;
-   }
-   // A completely untouched blank draft may still be using the historic
-   // first-install number (03959). Advance it to the next available number.
-   const blankFields=['date','customer','address','contact','location','po',
-     'soldBy','terms','fob','via','notes'];
+   // Only adjust untouched, unsaved automatic drafts. Never renumber saved tickets.
+   const blankFields=['customer','address','contact','location','po','terms','fob','via','notes'];
    const untouched=!current.manualTicketNumber&&!current.cloudId&&!db.invoices.some(i=>i.id===current.id)&&
+     (!current.autoSaveOwnerId||current.autoSaveOwnerId===cloud.user?.id)&&
      blankFields.every(k=>!String(current[k]||'').trim())&&
      Array.isArray(current.rows)&&current.rows.every(r=>isFuelRow(r)||
        ['qty','description','price','unit'].every(k=>!String(r?.[k]||'').trim()));
-   if(untouched&&/^\d+$/.test(String(current.number||''))){
-     const recommended=nextNumber();
-     if(Number(current.number)<Number(recommended)){
+   if(untouched){
+     const recommended=nextNumber(null,teamRows);
+     if(current.number!==recommended){
        current.number=recommended;
        refreshEditor=true;
        changed=true;
