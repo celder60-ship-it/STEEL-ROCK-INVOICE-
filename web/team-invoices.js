@@ -63,6 +63,7 @@
    }else tell(recovering?'Restoring your saved login. Check your internet connection; the app will retry automatically.':'Enter your employee ID and access code to view the team invoice library.');
    window.SteelRockUI?.setAuthenticated(active,cloud.profile?.display_name);
    lockEditor();
+   if(switched)savedList();
    if(active&&(recovered||switched)&&!initializingSession){void refresh().then(()=>window.SteelRockAutoSave?.changed())}
  }
  async function retrySavedSession(){
@@ -254,15 +255,22 @@
    $('teamSelectedLabel').hidden=!selectingTicket;
    $('teamSelectedLabel').textContent=selected?'Selected: Invoice '+selected.invoice_number:'Tap one invoice to select it.';
  }
+ function matchesInvoiceFilter(row,query,from,to){
+   const date=String(row.data?.date||'');
+   if((from||to)&&(!/^\d{4}-\d{2}-\d{2}$/.test(date)||(from&&date<from)||(to&&date>to)))return false;
+   const fields=[row.employee_name,row.data?.invoiceDisplayName,row.invoice_number,row.data?.customer,date,row.data?.location,workDateLabel(date)];
+   const needle=query.replace(/^#\s*/,'');
+   return !needle||fields.some(v=>String(v||'').toLowerCase().includes(needle))||(/^\d+$/.test(needle)&&Number(row.invoice_number)===Number(needle));
+ }
  function showTeam(){
    renderEmployeeBubbles();
    updateMenuInvoiceCount();
    updateDashboard();
    list.replaceChildren();
    const query=$('teamSearch').value.trim().toLowerCase();
+   const from=$('teamDateFrom').value,to=$('teamDateTo').value;
    const scoped=selectedEmployee===null?teamRows:teamRows.filter(row=>row.created_by===selectedEmployee);
-   const visible=scoped.filter(row=>[row.employee_name,row.data?.invoiceDisplayName,row.invoice_number,row.data?.customer,row.data?.date,row.data?.location]
-     .some(v=>String(v||'').toLowerCase().includes(query))).sort((a,b)=>cloud.compareInvoiceDates(b,a));
+   const visible=scoped.filter(row=>matchesInvoiceFilter(row,query,from,to)).sort((a,b)=>cloud.compareInvoiceDates(b,a));
    syncTicketSelection(visible);
    $('teamCount').textContent=scoped.length+' invoice'+(scoped.length===1?'':'s')+
      (selectedEmployee===null?' from all employees':' for selected employee')+
@@ -289,6 +297,8 @@
      who.textContent='Employee: '+(row.data?.invoiceDisplayName||row.employee_name||'Unassigned')+
        (row.created_by===cloud.user?.id?' · Yours':isAdmin()?' · Edit as administrator':' · View only');
      b.append(title,info,who);
+     if(row.data?.location){const site=document.createElement('small');site.textContent='Site: '+row.data.location;b.append(site)}
+     if(db.invoices.some(inv=>inv.cloudSyncPending&&inv.cloudId===row.id&&ownLocal(inv))){const pending=document.createElement('small');pending.className='pending-ticket-label';pending.textContent='Local changes waiting to upload';b.append(pending)}
      if(selectingPDF){
        const eligible=cloud.profile?.active&&(isAdmin()||row.created_by===cloud.user?.id);
        const selected=selectedPDFIds.has(row.id);
@@ -423,7 +433,7 @@
    const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().filter(k=>value[k]!==undefined).map(k=>[k,canonical(value[k])])):value;
    return JSON.stringify(canonical(copy));
  };
- const ownLocal=inv=>inv.cloudId?canEdit(inv):inv.autoSaveOwnerId?inv.autoSaveOwnerId===cloud.user?.id:(!inv.employeeName||String(inv.employeeName).trim().toLowerCase()===String(cloud.profile?.display_name||'').trim().toLowerCase());
+ const ownLocal=inv=>Boolean(cloud.profile?.active&&(inv.cloudId?canEdit(inv):inv.autoSaveOwnerId?inv.autoSaveOwnerId===cloud.user?.id:(!inv.employeeName||String(inv.employeeName).trim().toLowerCase()===String(cloud.profile?.display_name||'').trim().toLowerCase())));
  // Dashboard Current Ticket is personal, independent of administrator edit permission.
  function belongsToAccount(inv,owner=cloud.user?.id){
    if(!inv||!owner||owner!==cloud.user?.id||!cloud.profile?.active)return false;
@@ -639,7 +649,7 @@
     }catch(error){if(current.id===id)message.textContent='Could not confirm name: '+error.message;}
     finally{lockEditor();}
   };
- window.addEventListener('online',()=>flushSave(false));
+ window.addEventListener('online',()=>{if(cloud.profile?.active){void flushSave(false).then(()=>refresh())}});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){window.SteelRockAutoSave.stash();void flushSave(false)}});
  window.addEventListener('pagehide',()=>window.SteelRockAutoSave.stash());
  const oldDelete=$('delete').onclick;
@@ -789,16 +799,22 @@
  window.SteelRockCancelSelection=()=>{selectingTicket=false;selectedTicketId=null;if(!pdfBusy){selectingPDF=false;selectedPDFIds.clear()}if(cloud.profile)showTeam()};
  $('teamRefresh').onclick=refresh;
  $('teamSearch').oninput=()=>{selectedTicketId=null;showTeam()};
+ for(const id of ['teamDateFrom','teamDateTo'])$(id).onchange=()=>{selectedTicketId=null;showTeam()};
+ $('teamClearFilters').onclick=()=>{$('teamSearch').value='';$('teamDateFrom').value='';$('teamDateTo').value='';selectedTicketId=null;showTeam()};
  $('teamUpload').onclick=async()=>{
-   if(!cloud.profile)return;
+   if(!cloud.profile?.active)return;
+   const account=cloud.user?.id;
+   if(!(await leaveInvoice())||cloud.user?.id!==account)return;
    const records=db.invoices.filter(i=>!i.cloudId||i.cloudSyncPending).filter(ownLocal);
    if(!records.length){toast('All your local invoices are already uploaded.');return}
    if(!confirm('Upload '+records.length+' local invoice(s) as '+cloud.profile.display_name+'? New invoices receive a unique team number unless you manually entered a ticket number.'))return;
    let done=0;
    for(const inv of records){
+     if(cloud.user?.id!==account||!cloud.profile?.active)break;
      try{
        const copy=structuredClone(inv);if(!copy.cloudId||mine(copy))copy.employeeName=cloud.profile.display_name;
        const row=await cloud.saveInvoice(copy);
+       if(cloud.user?.id!==account||!cloud.profile?.active)break;
        const synced=cloud.normalize(row);if(!synced.id)synced.id=copy.id;
        const index=db.invoices.findIndex(x=>x.id===copy.id||x.cloudId===row.id);
        if(index>=0)db.invoices[index]=synced;
