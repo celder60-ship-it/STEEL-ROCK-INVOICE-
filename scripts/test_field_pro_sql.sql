@@ -15,6 +15,12 @@ insert into auth.users values
  ('33333333-3333-4333-8333-333333333333','stranger@example.com',now()),
  ('44444444-4444-4444-8444-444444444444','unverified@example.com',null),
  ('55555555-5555-4555-8555-555555555555','second@example.com',now());
+set role anon;
+do $check$ begin
+ if public.fip_installation_identity() is distinct from '{"product":"field-invoice-pro","schema_version":2}'::jsonb then raise exception 'Wrong installation identity';end if;
+ begin perform count(*) from public.fip_company;raise exception 'Anonymous read company';exception when insufficient_privilege then null;end;
+end $check$;
+reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 select public.fip_activate();
@@ -56,6 +62,13 @@ select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111'
 do $$begin
  if (select count(*) from public.fip_invoices)<>3 then raise exception 'Admin missing team invoices';end if;
 end$$;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
+select public.fip_request_account_deletion();
+do $check$ begin
+ begin perform public.fip_deletion_requests();raise exception 'Employee read private deletion requests';exception when others then if sqlerrm='Employee read private deletion requests' then raise;end if;end;
+end $check$;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
+do $check$ begin if (select count(*) from public.fip_deletion_requests())<>1 then raise exception 'Owner did not receive deletion request';end if;end $check$;
 select public.fip_set_member('staff@example.com',false);
 select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',false);
 do $$begin
