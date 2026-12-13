@@ -82,7 +82,7 @@
     if(!session?.user?.id)throw authError('Please sign in again.');
     const revision=epoch,userId=session.user.id;
     const id=encodeURIComponent(userId);
-    const rows=await request('/rest/v1/invoice_profiles?select=user_id,display_name,role,active&user_id=eq.'+id+'&limit=1');
+    const rows=await request('/rest/v1/invoice_profiles?select=user_id,display_name,role,active,ticket_start,next_ticket_number&user_id=eq.'+id+'&limit=1');
     const p=rows?.[0];
     if(epoch!==revision||session?.user?.id!==userId)throw authError('Sign-in changed.');
     if(!p?.active||!['employee','employer'].includes(p.role))throw authError('This employee ID is inactive. Ask the administrator to enable it.','employee_inactive');
@@ -208,6 +208,7 @@
   async function saveInvoice(invoice){
     requireProfile();
     const data=JSON.parse(JSON.stringify(invoice));
+    if(!invoice.cloudId&&invoice.autoTicketNumber)delete data.manualTicketNumber;
     delete data.cloudId;delete data.cloudVersion;delete data.cloudSyncedAt;delete data.cloudOwnerId;delete data.cloudSyncPending;delete data.autoSaveOwnerId;delete data.autoTicketNumber;delete data.pendingEditorId;delete data.uploadError;
     const headers={'Prefer':'return=representation'};
     let rows;
