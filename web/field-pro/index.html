@@ -1,0 +1,895 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#171717"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Field Invoice Pro"><meta name="application-name" content="Field Invoice Pro"><meta property="og:type" content="website"><meta property="og:site_name" content="Field Invoice Pro"><meta property="og:title" content="Field Invoice Pro"><meta property="og:description" content="Field Invoice Pro — invoice manager"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Field Invoice Pro"><link rel="manifest" href="manifest.webmanifest?v=23"><link rel="apple-touch-icon" href="icon.svg"><link rel="icon" href="icon.svg"><title>Field Invoice Pro</title><style>
+:root{--ink:#20342f;--green:#254f42;--muted:#74817a;--line:#dce2dc}*{box-sizing:border-box}body{margin:0;background:#edf0ea;color:var(--ink);font-family:Arial,sans-serif}button,input,textarea,select{font:inherit}button{cursor:pointer;border:1px solid var(--line);background:white;padding:11px 16px;border-radius:7px;color:var(--ink);font-weight:600}button:hover{background:#e9eee8}button.primary{background:var(--green);color:white;border-color:var(--green)}header{height:76px;border-bottom:1px solid var(--line);background:#fafbf8;display:flex;align-items:center;justify-content:space-between;padding:0 32px}.brand{font-weight:800;font-size:21px;letter-spacing:-.6px}.brand span{background:var(--green);color:#fff;padding:9px 12px;border-radius:7px;margin-right:10px}.private{font-size:12px;color:var(--muted)}.shell{display:grid;grid-template-columns:240px 1fr;min-height:calc(100vh - 76px)}aside{padding:28px 20px;border-right:1px solid var(--line);background:#f8f9f5}aside h2{font-size:11px;letter-spacing:1.7px;color:var(--muted);margin:30px 0 12px}aside>button{width:100%;text-align:left}.saved{margin-top:10px;display:flex;flex-direction:column;gap:8px}.saved button{text-align:left;font-size:13px;overflow:hidden}.saved small{display:block;color:var(--muted);margin-top:6px}.hint{font-size:12px;color:var(--muted);line-height:1.6}main{padding:30px 36px 60px;min-width:0;max-width:1400px;width:100%;margin:auto}.heading{display:flex;align-items:start;justify-content:space-between;gap:16px}.eyebrow{font-size:11px;letter-spacing:2px;color:var(--muted);font-weight:700}h1{font-family:Georgia,serif;font-size:34px;font-weight:400;margin:9px 0} .sub{color:var(--muted);font-size:13px;margin:0 0 25px}.actions{display:flex;gap:8px;flex-wrap:wrap}.toolbar{display:flex;align-items:center;justify-content:space-between;margin:0 0 15px;gap:8px}.status{font-size:12px;color:var(--muted)}.paper{background:white;border:1px solid #d4dad2;box-shadow:0 6px 28px #24352d0a;padding:34px;color:#171c19}.paper-head{display:grid;grid-template-columns:1fr 220px;gap:34px;margin-bottom:25px}.company-name{font-family:Georgia,serif;font-size:21px!important;font-weight:bold;letter-spacing:1px}.invoice-title{text-align:right;letter-spacing:3px;font-size:19px;margin-bottom:14px}.field{display:block;padding:9px 10px;border-bottom:1px solid #b3bab3;min-width:0}.field span{display:block;font-size:9px;letter-spacing:.6px;text-transform:uppercase;color:#59625c;margin-bottom:5px}.paper input,.paper textarea{border:0;background:transparent;width:100%;padding:2px 0;color:#171c19;outline:none;border-radius:0;font-size:13px}.paper input:focus,.paper textarea:focus{background:#f1f6ed;box-shadow:0 2px 0 #698b74}.paper input::placeholder,.paper textarea::placeholder{color:#a6ada7;font-weight:normal;letter-spacing:0}.paper textarea{resize:vertical;min-height:30px}.boxed{border:1px solid #a4ada5}.parties{display:grid;grid-template-columns:1fr 1fr}.parties>div+div{border-left:1px solid #a4ada5}.section-label{background:#f0f2ed;font-size:10px;letter-spacing:1px;padding:9px 10px;font-weight:700}.details{display:grid;grid-template-columns:1.2fr 1fr 1fr .7fr .7fr;margin:12px 0 18px}.details .field{border:1px solid #a4ada5;margin-right:-1px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;table-layout:fixed}th{background:#26342e;color:white;padding:10px 6px;font-size:10px;text-align:left;letter-spacing:.5px}td{border:1px solid #b7bdb7;padding:5px 7px;height:36px;vertical-align:top}td input{text-align:right}.desc input{text-align:left}.desc textarea{resize:none;min-height:25px;overflow:hidden}.amount{text-align:right;font-size:13px;white-space:nowrap;padding-top:10px}.remove{background:none;border:0;padding:4px;color:#889089;font-size:18px}.row-action{width:30px}.table-actions{display:flex;gap:8px;padding:12px 0}.table-actions button{font-size:12px;padding:8px 12px}.bottom{display:grid;grid-template-columns:1fr 255px;gap:30px;margin-top:16px}.totals>div{display:flex;align-items:center;justify-content:space-between;padding:10px 0;font-size:13px;border-bottom:1px solid var(--line)}.totals input{width:45px;text-align:right}.totals .grand{font-size:20px;font-weight:700;border-top:2px solid #26342e;border-bottom:0;padding-top:14px}.foot{font-size:10px;letter-spacing:.5px;color:#8c958e;margin-top:30px}.print-only{display:none}dialog{border:0;border-radius:12px;padding:28px;max-width:440px;width:90%;box-shadow:0 20px 100px #0003}dialog::backdrop{background:#18251d66}dialog input{width:100%;padding:10px;border:1px solid var(--line);margin:5px 0 13px}dialog label{font-size:12px}dialog h2{margin-top:0}#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#203d31;color:white;border-radius:8px;padding:12px 20px;display:none;z-index:5}.empty{font-size:12px;line-height:1.7;color:var(--muted)}@media(max-width:1000px){main{padding:24px 18px}.shell{grid-template-columns:190px 1fr}.paper{padding:20px}.heading{display:block}.heading .actions{margin-bottom:20px}}@media(max-width:700px){header{padding:0 16px;height:65px}.private{display:none}.shell{display:block}aside{padding:12px 16px;border-bottom:1px solid var(--line)}aside h2,aside .hint{display:none}aside>button{width:auto}.saved{flex-direction:row;overflow:auto}.saved button{min-width:150px}.empty{display:none}main{padding:22px 12px}.paper{padding:15px}.paper-head{grid-template-columns:1fr 145px;gap:10px}.company-name{font-size:19px!important}.details{grid-template-columns:repeat(3,1fr)}.bottom{grid-template-columns:1fr;gap:10px}.totals{margin-left:auto;width:255px}.table-wrap table{min-width:570px}.toolbar{align-items:start}.toolbar .actions button{padding:8px;font-size:11px}h1{font-size:29px}}@media print{@page{size:letter;margin:12mm}body{background:white}header,aside,.heading,.toolbar,.table-actions,.row-action,#toast,dialog,.sub,.foot{display:none!important}.shell,main{display:block;padding:0;margin:0;max-width:none}.paper{border:0;padding:0;box-shadow:none}.paper-head{grid-template-columns:1fr 220px}.details{grid-template-columns:1.2fr 1fr 1fr .7fr .7fr}.bottom{grid-template-columns:1fr 255px;break-inside:avoid}.table-wrap{overflow:visible}table{min-width:0!important}th{background:#26342e!important;color:#fff!important;print-color-adjust:exact}tr{break-inside:avoid}.paper input::placeholder,.paper textarea::placeholder{color:transparent}.paper textarea{resize:none}.paper input,.paper textarea{font-size:11px}.print-only{display:table-row}.print-only td{height:24px}.section-label{print-color-adjust:exact}.totals{width:auto}button{display:none!important}}
+@media print{.field{padding:5px 7px}.field span{margin-bottom:2px;font-size:8px}.paper-head{margin-bottom:15px}.invoice-title{margin-bottom:7px}.section-label{padding:6px 7px}.details{margin:9px 0 12px}td{height:27px;padding:2px 5px}.desc textarea{min-height:20px}.print-only td{height:21px}.bottom{margin-top:12px}.totals>div{padding:7px 0}.paper textarea{font-size:11px}.paper input[type=date]{font-size:11px}} 
+/* Original service-form treatment */
+.paper{position:relative;padding:28px 26px 22px 55px;color:#000;max-width:1000px;margin:auto}.paper:before{content:"";position:absolute;left:23px;top:28px;bottom:22px;width:4px;border-left:3px solid #111;border-right:1px solid #111}.side-brand{position:absolute;left:8px;top:48%;writing-mode:vertical-rl;transform:rotate(180deg);background:#fff;padding:16px 2px;text-align:center;z-index:2;line-height:1.1}.side-brand b{font-size:20px}.side-brand span{font-size:14px}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}.paper-head{grid-template-columns:1fr 37%;gap:18%;margin-bottom:8px;align-items:start}.logo-crop{position:relative;overflow:hidden;aspect-ratio:469/89;width:100%;margin-top:6px;background:#111}.logo-crop img{position:absolute;max-width:none;width:263.33%;left:-18.55%;top:-40.45%}.invoice-number{display:block;margin-bottom:5px}.invoice-number input{text-align:right;font-size:28px;letter-spacing:1px}.field{padding:4px 5px;border-color:#111}.field span{color:#111;font-size:9px;letter-spacing:0;margin-bottom:0}.paper-head .field,.parties .field{display:flex;align-items:center;gap:8px;min-height:31px}.paper-head .field span{width:63px;flex-shrink:0}.parties .field span{width:85px;flex-shrink:0}.paper input,.paper textarea{color:#000;font-size:12px}.boxed,.parties>div+div{border-color:#111}.parties .field:last-child{border-bottom:0}.details{margin:6px 0 8px}.details .field{border-color:#111;padding:4px 5px}.details .field input{height:20px}th{background:#111;color:#fff;text-align:center;padding:6px 3px;letter-spacing:0;font-size:10px;border:1px solid #fff}td{border-color:#111;padding:1px 6px;height:26px;vertical-align:middle}.desc textarea{min-height:22px;height:22px;line-height:18px;font-size:12px}.amount{padding-top:4px;font-size:12px}.table-wrap{position:relative;isolation:isolate}.table-wrap table{position:relative;z-index:1}.watermark{position:absolute;width:87%;height:72%;object-fit:contain;top:12%;left:6%;opacity:.09;transform:rotate(0deg);filter:brightness(0);pointer-events:none;z-index:0}.row-action{width:25px}.table-actions{padding:8px 0}.bottom{margin-top:0;gap:15px;grid-template-columns:1fr 36%}.totals{border:1px solid #111}.totals>div{padding:5px 8px;border-color:#111;font-size:12px}.totals .grand{font-size:16px;border-top:1px solid #111;padding:7px 8px}.totals input{font-size:11px}.foot{display:none}
+@media(max-width:700px){main{overflow:auto}.paper{min-width:730px;padding:20px 15px 20px 45px}.paper:before{left:20px;top:20px;bottom:20px}.side-brand{left:5px}.paper-head{grid-template-columns:1fr 37%;gap:18%}.details{grid-template-columns:1.2fr 1fr 1fr .7fr .7fr}.bottom{grid-template-columns:1fr 36%}.totals{width:auto}.table-wrap{overflow:visible}.toolbar{min-width:400px}.paper input{font-size:12px}}
+@media print{@page{size:letter;margin:9mm}main{overflow:visible}.paper{min-width:0;max-width:none;padding:0 0 0 24px}.paper:before{left:4px;top:0;bottom:0;width:3px;border-left-width:2px}.side-brand{left:-10px;top:44%;padding:12px 1px}.side-brand b{font-size:15px}.side-brand span{font-size:10px}.paper-head{grid-template-columns:1fr 37%;gap:18%;margin-bottom:6px}.logo-crop,.logo-crop img,.watermark,th{print-color-adjust:exact;-webkit-print-color-adjust:exact}.invoice-number input{font-size:23px}.paper-head .field,.parties .field{min-height:25px;padding:2px 4px}.parties .field span{width:70px}.paper-head .field span{width:55px}.field span{font-size:8px}.paper input,.paper textarea{font-size:10px}.details{margin:5px 0 6px}.details .field{padding:2px 4px}.details .field input{height:15px}th{background:#111!important;padding:4px 2px;font-size:9px}td{height:23px;padding:0 4px}.desc textarea{min-height:21px;line-height:17px}.remove{display:none}.table-wrap{overflow:visible}.bottom{grid-template-columns:1fr 36%;margin-top:0}.totals>div{padding:3px 6px}.totals .grand{padding:4px 6px}.print-only{display:none!important}.amount{font-size:10px;padding-top:2px}}
+.paper .invoice-number input{font-size:28px;letter-spacing:1px}@media print{.paper .invoice-number input{font-size:23px}} </style><style>
+:root{--ink:#171717;--green:#171717;--muted:#585858;--line:#d7d7d7}
+body{background:#f4f5f6;color:#171717;-webkit-text-size-adjust:100%}
+header{background:#fff}
+aside{background:#f9f9f9}
+.brand span{letter-spacing:.01em}
+.logo-crop{background:#171717;aspect-ratio:494/106}
+.logo-crop img{position:static;width:100%;height:100%;object-fit:fill;max-width:100%;left:auto;top:auto}
+.watermark{transform:rotate(-12deg)}
+.paper{background:#fff}
+@media(max-width:700px){
+ header{height:auto;min-height:62px;padding:12px 14px;gap:8px}
+ .brand{font-size:18px}
+ aside{padding:10px 12px}
+ main{padding:13px 10px 30px}
+ .heading h1{font-size:25px;margin:4px 0}
+ .heading .sub{margin:0 0 12px}
+ .heading .actions{margin-bottom:10px}
+ .heading .actions button{font-size:12px}
+ .toolbar{min-width:0;display:flex;flex-wrap:wrap;gap:8px}
+ .toolbar .actions{flex-wrap:wrap}
+ .paper{margin:0;min-width:730px}
+ .shell{overflow:hidden}
+ main{overflow-x:auto;-webkit-overflow-scrolling:touch}
+}
+@media print{header{display:none!important}.paper{min-width:0!important;padding-left:32px!important}.paper:before{left:17px!important}.side-brand{left:0!important}.logo-crop img{width:100%!important;height:100%!important}}
+.row-action{width:42px!important;min-width:42px;text-align:center!important;padding:3px!important;white-space:nowrap}
+.remove{display:inline-flex!important;align-items:center;justify-content:center;width:32px;height:32px;min-height:32px;font-size:23px!important;background:#fff0f0!important;color:#a81414!important;border:1px solid #e3a0a0!important;border-radius:7px!important;line-height:1;padding:0!important}
+.remove:focus-visible{outline:3px solid #b91c1c;outline-offset:2px}
+.table-actions{flex-wrap:wrap;align-items:center}
+#line-count{font-size:12px;color:#444;white-space:nowrap}
+@media print{th.row-action,td.row-action,col.row-action,.remove,#line-count{display:none!important}}
+/* Keep the tax and final total at the bottom of the printed invoice, not
+   immediately after the last charge line. Both platforms share this sheet. */
+.paper{display:flex;flex-direction:column;min-height:1056px}
+.paper>.bottom{margin-top:auto}
+@media print{
+  @page{size:letter;margin:0}
+  html,body{width:8.5in!important;max-width:8.5in!important;height:11in!important;margin:0!important;padding:0!important}
+  .shell,main{width:8.5in!important;height:11in!important;margin:0!important;padding:0!important;overflow:visible!important}
+  .paper{width:8.5in!important;height:11in!important;min-height:11in!important;max-height:11in!important;display:flex!important;flex-direction:column!important;box-sizing:border-box!important;padding:9mm 9mm 9mm 12mm!important;margin:0!important;overflow:hidden!important;break-inside:avoid!important;page-break-inside:avoid!important}
+  .paper:before{left:6mm!important;top:9mm!important;bottom:9mm!important}
+  .side-brand{left:1mm!important}
+  .table-wrap{flex:0 1 auto;min-height:0}
+  .bottom{margin-top:auto!important;flex-shrink:0!important;break-inside:avoid!important;page-break-inside:avoid!important}
+  .totals{break-inside:avoid!important;page-break-inside:avoid!important}
+  thead{display:table-header-group}
+  tr{break-inside:avoid!important;page-break-inside:avoid!important}
+  td{height:23px!important}
+}
+</style><style>
+.employee-meta{font-size:12px;display:block;margin:10px 0}.employee-meta input{width:100%;min-height:42px;margin-top:6px;padding:9px;border:1px solid #c7c7c7;border-radius:6px}
+@media print{.employee-meta{display:none!important}}
+</style><style>
+.team-panel{background:#fff;border:1px solid #d6dce1;border-radius:9px;padding:12px;margin:16px 0}
+.team-panel h2{margin:0 0 8px!important;font-size:11px}
+.team-panel label{display:block;font-size:12px;margin:8px 0}
+.team-panel input{width:100%;min-height:42px;margin-top:4px;border:1px solid #cbd2d9;border-radius:6px;padding:9px;background:#fff;font-size:14px}
+.team-panel form button,.team-actions button{width:100%;margin-top:7px;padding:9px;font-size:12px}
+.team-panel .saved{max-height:340px;overflow:auto}
+.team-panel .saved button{background:#f6f7f8;border:1px solid #d9dfe4}
+.team-panel .saved button small{white-space:normal}
+.team-employees-heading{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:14px 0 4px}
+.team-employees-heading strong{font-size:11px;letter-spacing:.07em}
+.team-employees-heading .hint{font-size:11px}
+.employee-bubbles{display:flex;gap:7px;overflow-x:auto;overflow-y:hidden;padding:6px 1px 10px;scroll-snap-type:x proximity;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.team-panel .employee-bubble{display:flex;flex-direction:column;flex:0 0 89px;align-items:center;justify-content:flex-start;gap:4px;width:89px;min-height:107px;padding:4px;border:1px solid transparent;border-radius:12px;background:transparent;color:#24313a;cursor:pointer;scroll-snap-align:start;font-size:11px;text-align:center}
+.team-panel .employee-bubble[aria-pressed="true"]{background:#eef2f5;border-color:#b7c3ce}
+.team-panel .employee-bubble:focus-visible{outline:2px solid #155b88;outline-offset:2px}
+.employee-bubble .employee-avatar{display:flex;align-items:center;justify-content:center;width:57px;height:57px;min-width:57px;border-radius:50%;border:2px solid #d5e0e9;background:#e8eef3;color:#213b4e;font-size:18px;font-weight:800;letter-spacing:.015em}
+.employee-bubble[aria-pressed="true"] .employee-avatar{border-color:#222d39;background:#222d39;color:#fff}
+.employee-bubble .employee-label{font-weight:750;font-size:11px;line-height:1.1;max-width:80px;overflow-wrap:anywhere}
+.employee-bubble .employee-invoices{font-size:10px;color:#536372}
+.employee-bubble[aria-pressed="true"] .employee-invoices{color:#203a4e}
+.team-panel [hidden]{display:none!important}
+.team-admin-link{display:block;padding:12px 7px;margin:5px 0 13px;font-size:12px;font-weight:700;text-decoration:underline;color:#28384a}
+@media print{.team-panel{display:none!important}}
+</style><style>
+/* Authenticated web-only Field Invoice Pro dashboard. */
+body.auth-pending header,body.auth-pending .shell,body.auth-pending #homeScreen,body.auth-pending #menuBackdrop,
+body:not(.logged-in) header,body:not(.logged-in) .shell,body:not(.logged-in) #homeScreen,body:not(.logged-in) #menuBackdrop{display:none!important}
+#loginScreen{min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:28px 16px;background:linear-gradient(145deg,#101319 0%,#252b30 55%,#f0f1f2 55%,#f0f1f2 100%)}
+body.logged-in #loginScreen{display:none}
+.login-card{width:min(100%,440px);background:#fff;border-radius:18px;box-shadow:0 24px 75px #0003;padding:34px 32px 26px}
+.login-logo{display:block;width:100%;max-width:340px;max-height:155px;object-fit:contain;margin:0 auto 24px;background:transparent}
+.login-card h1{font:600 29px/1.2 Arial,sans-serif;text-align:center;margin:0 0 9px;color:#191e23}
+.login-sub{text-align:center;font-size:14px;color:#66717b;line-height:1.5;margin:0 0 22px}
+.login-card #teamLogin label{display:block!important;font-weight:650;font-size:13px;color:#26323b;margin:13px 0}
+.login-card #teamLogin input{display:block;width:100%;padding:12px 13px;border:1px solid #bfc8cf;border-radius:9px;min-height:48px;margin-top:7px;font-size:16px;background:#fff;color:#171717}
+.login-card #teamLogin button{width:100%;border-radius:9px;min-height:49px;margin:12px 0 4px;background:#171717;color:#fff;font-size:15px}
+.login-card #teamLogin .hint{display:block!important;font-size:12px;color:#65717c;text-align:center}
+.login-note{font-size:11px;line-height:1.5;text-align:center;color:#707a83;margin:20px 0 0}
+#loginStatus{font-size:12px;min-height:18px;margin:15px 0 0;text-align:center;color:#505b64}
+body.logged-in header{display:flex;position:sticky;top:0;z-index:90;background:#fff;border-bottom:1px solid #e3e6e8}
+header .brand{display:flex;align-items:center;gap:12px;font-weight:800;font-size:17px;min-width:0}
+header .brand img{width:122px;height:56px;object-fit:contain;background:transparent}
+header .brand span{display:inline;background:transparent;color:#171717;border-radius:0;padding:0;margin:0;letter-spacing:0}
+.header-user{display:flex;align-items:center;gap:15px;min-width:0}
+#signedInName{font-size:13px;font-weight:700;color:#34414a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#menuToggle{min-height:42px;padding:9px 15px;display:flex;align-items:center;gap:8px;border-color:#cbd1d5}
+#homeScreen{display:none;max-width:1100px;margin:0 auto;padding:38px 24px}
+body.logged-in.view-home #homeScreen{display:block}
+.home-eyebrow{text-transform:uppercase;font-size:11px;letter-spacing:2px;color:#67727c;font-weight:800}
+#homeScreen h1{font:600 clamp(26px,5vw,38px)/1.2 Arial,sans-serif;margin:12px 0 8px}
+.home-sub{font-size:15px;color:#5c6770;line-height:1.6;max-width:650px}
+.home-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin-top:28px}
+.home-tile{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:10px;background:#fff;border:1px solid #dfe3e7;box-shadow:0 3px 14px #00000009;border-radius:14px;padding:25px;min-height:170px}
+.home-tile b{font-size:19px;color:#202830}.home-tile small{font-size:13px;line-height:1.5;color:#6a737d}
+.home-tile:hover{background:#f5f8fa;border-color:#aebcc6}
+.future-note{color:#75808a;font-size:12px;margin-top:30px}
+body.logged-in .shell{display:block;min-height:calc(100dvh - 76px)}
+body.logged-in.view-editor main{display:block;max-width:1220px;margin:0 auto;padding:24px 18px 55px}
+body.logged-in.view-home main{display:none}
+body.logged-in #appAside{display:block!important;position:fixed;z-index:120;top:0;right:0;bottom:0;width:min(420px,100vw);min-height:0;overflow-y:auto;border-left:1px solid #d7dfe5;padding:20px;background:#fbfcfd;box-shadow:-16px 0 40px #0002;transform:translateX(103%);visibility:hidden;transition:transform .2s ease,visibility .2s ease}
+body.logged-in.menu-open #appAside{transform:translateX(0);visibility:visible}
+#appAside .saved{display:flex;flex-direction:column;overflow:visible}
+#appAside .saved button{width:100%}
+#appAside h2,#appAside .hint,#appAside .empty{display:block}
+#appAside>button{width:100%;text-align:left}
+.drawer-top{display:flex;justify-content:space-between;align-items:center;gap:12px;position:sticky;top:-20px;background:#fbfcfd;padding:10px 0 14px;z-index:2;border-bottom:1px solid #e2e7ea}
+.drawer-top strong{font-size:16px}#menuClose{padding:9px 14px}
+#menuBackdrop{display:none;position:fixed;inset:0;background:#111b2380;z-index:110}
+body.menu-open #menuBackdrop{display:block}
+body.menu-open{overflow:hidden}
+#appAside .team-panel{margin:18px 0}
+#appAside .team-panel .employee-bubbles{overflow-x:auto}
+#appAside .team-panel #teamAccount .saved{max-height:none}
+#appAside .team-panel .team-actions button{width:100%}
+#appAside .employee-meta{display:block}
+.paper{position:relative;isolation:isolate;height:1056px;min-height:1056px;max-height:1056px;overflow:hidden}
+.paper>.watermark{position:absolute!important;left:10%!important;top:20%!important;width:80%!important;height:60%!important;object-fit:contain;opacity:.09;transform:rotate(-12deg)!important;filter:brightness(0);z-index:0;pointer-events:none}
+.paper>.paper-head,.paper>.boxed,.paper>.details,.paper>.table-wrap,.paper>.table-actions,.paper>.bottom{position:relative;z-index:1}
+.paper>.table-wrap{flex:1 1 auto;min-height:0;overflow:visible}.paper .table-wrap table{position:relative;z-index:1}
+@media(max-width:700px){.login-card{padding:28px 20px}header .brand img{width:91px;height:43px}header .brand span{display:none}#signedInName{display:block;max-width:115px;font-size:12px}#homeScreen{padding:28px 16px}body.logged-in.view-editor main{padding:15px 10px 35px}.paper{height:1056px;min-height:1056px;max-height:1056px}}
+@media print{body.logged-in .shell,body.logged-in.view-editor .shell{display:block!important}#loginScreen,#homeScreen,#appAside,#menuBackdrop{display:none!important}.paper{height:11in!important;min-height:11in!important;max-height:11in!important}.paper>.watermark{left:10%!important;top:20%!important;width:80%!important;height:60%!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+/* Professional employee account menu and settings. */
+.drawer-account{display:flex;flex-direction:column;gap:5px;min-width:0}
+.drawer-account small{font-size:10px;letter-spacing:1.4px;color:#65747f;font-weight:800}
+.drawer-account strong{font-size:18px;overflow-wrap:anywhere}
+#menuInvoiceCount{font-size:13px;color:#526575;font-weight:650}
+.drawer-shortcuts{display:grid;gap:9px;margin:18px 0 14px}
+.drawer-shortcuts button{width:100%;text-align:left;border-radius:10px;min-height:44px}
+.menu-section{border:1px solid #d8e0e5;border-radius:12px;background:#fff;margin:12px 0;overflow:hidden}
+.menu-section>summary{cursor:pointer;font-weight:750;list-style:none;padding:16px 15px;display:flex;justify-content:space-between;align-items:center}
+.menu-section>summary::-webkit-details-marker{display:none}
+.menu-section>summary:after{content:"⌄";font-size:20px;font-weight:500}
+.menu-section[open]>summary:after{content:"⌃"}
+.menu-section[open]>summary{border-bottom:1px solid #e0e5eb}
+.menu-section>form,.menu-section>section,.menu-section>.saved,.menu-section>.employee-meta,.menu-section>.hint,.menu-section>h2{margin-left:14px;margin-right:14px}
+.menu-section>.saved{margin-top:14px;margin-bottom:14px}
+.menu-preferences{padding:15px 0 18px;display:grid;gap:14px}
+.menu-preferences label{display:block;font-size:13px;font-weight:700;color:#2b3947}
+.menu-preferences input,.menu-preferences select{display:block;width:100%;min-height:46px;border:1px solid #c5d0d7;border-radius:9px;background:#fff;color:#18212b;margin-top:7px;padding:10px 12px;font-size:16px}
+.menu-preferences .hint{font-size:12px;line-height:1.5;margin:0}
+.menu-preferences #savePreferences{min-height:46px;width:100%;border-radius:9px}
+#menuFolders .team-panel{padding-bottom:14px}
+body.theme-dark{background:#111820;color:#ecf1f4}
+body.theme-dark.logged-in header{background:#1b2530;border-color:#334451;color:#f1f5f7}
+body.theme-dark header .brand span,body.theme-dark #signedInName{color:#f1f5f7}
+body.theme-dark #menuToggle{background:#253341;color:#f1f5f7;border-color:#4d5a66}
+body.theme-dark #appAside{background:#141e29;border-color:#344654;color:#edf2f6;box-shadow:-16px 0 40px #0007}
+body.theme-dark .drawer-top{background:#141e29;border-color:#344654}
+body.theme-dark .drawer-account small,body.theme-dark #menuInvoiceCount{color:#b2c0cd}
+body.theme-dark .menu-section,body.theme-dark #appAside .home-tile{background:#202d39;border-color:#3e5060}
+body.theme-dark .menu-section>summary,body.theme-dark #appAside h2{color:#eff5f8}
+body.theme-dark .menu-section[open]>summary{border-color:#405161}
+body.theme-dark .menu-preferences label{color:#dce7ee}
+body.theme-dark .menu-preferences input,body.theme-dark .menu-preferences select,body.theme-dark #appAside input,body.theme-dark #appAside textarea{background:#17212c;border-color:#536373;color:#f2f6fa}
+body.theme-dark #appAside button,body.theme-dark #appAside .saved button{background:#263440;color:#eff4f7;border-color:#496070}
+body.theme-dark #appAside .primary,body.theme-dark #appAside #savePreferences{background:#286659;color:#fff;border-color:#286659}
+body.theme-dark #appAside .hint,body.theme-dark #appAside small,body.theme-dark #appAside .employee-invoices{color:#b9c6d1}
+body.theme-dark #homeScreen h1,body.theme-dark .heading h1{color:#f0f3f5}
+body.theme-dark #homeScreen .home-sub,body.theme-dark #homeScreen .home-eyebrow,body.theme-dark #homeScreen .future-note,body.theme-dark .heading .sub{color:#b0becb}
+body.theme-dark .home-tile{background:#1e2a36;border-color:#435260}
+body.theme-dark .home-tile b{color:#f0f4f7}
+body.theme-dark .home-tile small{color:#b2bfcc}
+body.theme-dark .home-tile:hover{background:#2a3c4c}
+body.theme-dark #appAside .team-admin-link{color:#b6dcff}
+body.theme-dark #business{background:#212d38;color:#f0f4f7}
+body.theme-dark #business input{background:#17222d;color:#f0f4f7;border-color:#475e70}
+body.theme-dark .paper{background:#fff;color:#171717}
+body.theme-dark .paper input,body.theme-dark .paper textarea{color:#171717}
+body.theme-dark .heading .eyebrow{color:#aebac4}
+@media print{body.theme-dark{background:#fff;color:#171717}}
+/* Invoice dashboard: totals are provided by authenticated shared data. */
+.dashboard-revenue{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin:13px 0 0}
+.dashboard-money strong{font-size:clamp(21px,3vw,31px);overflow-wrap:anywhere}
+@media(max-width:700px){.dashboard-revenue{gap:7px;margin-top:8px}.dashboard-money strong{font-size:clamp(18px,5vw,26px)}}
+
+.dashboard-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:26px 0 0}
+.dashboard-stat{border:1px solid #dce3e9;background:#fff;border-radius:13px;padding:18px 16px;box-shadow:0 2px 8px #1111;display:flex;flex-direction:column;min-width:0}
+.dashboard-stat small{color:#5b6874;font-weight:700;font-size:12px}
+.dashboard-stat strong{font-size:33px;line-height:1.3;color:#14212c;letter-spacing:-.04em;font-variant-numeric:tabular-nums;margin:7px 0}
+.dashboard-stat span{color:#63717e;font-size:11px}
+.dashboard-note{font-size:12px;color:#6a7985;margin:10px 0 0}
+.home-tile{text-decoration:none;color:inherit}
+.template-controls{display:grid;gap:10px;padding:15px 14px 18px}
+.template-controls label{font-size:13px;font-weight:700}
+.template-controls select{width:100%;min-height:44px;margin-top:8px;border:1px solid #bfcbd4;border-radius:9px;font-size:15px;padding:8px;background:#fff;color:#16212b}
+.template-controls button{width:100%;text-align:left;min-height:44px;border-radius:9px}
+.template-controls .hint{margin:0;line-height:1.5}
+#mobileDock{display:none}
+body.theme-dark .dashboard-stat{background:#1d2b38;border-color:#425667}
+body.theme-dark .dashboard-stat small,body.theme-dark .dashboard-stat span,body.theme-dark .dashboard-note{color:#b6c5d0}
+body.theme-dark .dashboard-stat strong{color:#f3f7fa}
+body.theme-dark .template-controls label{color:#edf5f9}
+body.theme-dark .template-controls select{color:#edf5f9;background:#182633;border-color:#526675}
+@media(max-width:700px){
+ .dashboard-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:19px}
+ .dashboard-stat{padding:12px 9px;border-radius:10px}
+ .dashboard-stat strong{font-size:26px}
+ .dashboard-stat small{font-size:10px;line-height:1.3}
+ .dashboard-stat span{font-size:9px;line-height:1.4}
+ body.logged-in #mobileDock{position:fixed;z-index:100;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:10px 10px calc(10px + env(safe-area-inset-bottom));gap:8px;border-top:1px solid #d3dde6;background:#fff;box-shadow:0 -7px 20px #1112}
+ #mobileDock button{font-size:12px;font-weight:750;padding:8px 4px;min-height:46px;border-radius:9px}
+ #mobileDock .dock-home,#mobileDock .dock-editor{display:none}
+ body.logged-in.view-home #mobileDock .dock-home{display:block}
+ body.logged-in.view-editor #mobileDock .dock-editor{display:block}
+ body.logged-in #homeScreen,body.logged-in.view-editor main{padding-bottom:115px}
+ body.theme-dark #mobileDock{background:#172330;border-color:#334c5d}
+ body.theme-dark #mobileDock button{background:#283846;border-color:#4e5f6b;color:#eef4f7}
+}
+@media(max-width:375px){.dashboard-stat strong{font-size:23px}.dashboard-stat span{font-size:9px}}
+@media print{#mobileDock{display:none!important}.dashboard-metrics{display:none!important}}
+</style><script>
+</script><style id="long-description-fix">
+.description-print{display:none}
+@media screen{.paper{height:auto!important;min-height:1056px!important;max-height:none!important;overflow:visible!important}.paper>.table-wrap{flex:0 0 auto!important;min-height:initial!important}.paper .desc textarea{display:block;width:100%;max-height:none!important;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}.paper>.bottom{flex-shrink:0}}
+@media print{html,body,.shell,main{height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important}.paper{height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;display:block!important;break-inside:auto!important;page-break-inside:auto!important}.paper>.table-wrap{overflow:visible!important}.paper .desc textarea[data-r="description"]{display:none!important}.description-print{display:block!important;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font-size:10px;line-height:1.3;padding:2px 0}.paper tr{break-inside:avoid;page-break-inside:avoid}.paper thead{display:table-header-group}.paper>.bottom{break-inside:avoid;page-break-inside:avoid}}
+</style><style>#administratorLink[hidden]{display:none!important}</style><style>@media screen{.paper{min-height:1260px!important}.paper .desc textarea{visibility:visible!important;color:#111!important;opacity:1!important;min-height:22px!important}.paper .description-print{display:none!important}}@media screen and (max-width:700px){body.logged-in.view-editor main{min-height:0!important;align-content:start!important}.paper{margin-top:0!important}}</style><style id="full-description-layout">
+@media screen{
+ .paper .description-grow{display:grid!important;grid-template-columns:minmax(0,1fr);min-width:0;align-items:stretch}
+ .paper .description-grow>textarea,.paper .description-grow>.description-print{grid-area:1/1;box-sizing:border-box!important;min-width:0!important;width:100%!important;font:12px/18px Arial,sans-serif!important;padding:2px 0!important;margin:0!important;border:0!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important;word-break:break-word!important;letter-spacing:normal!important}
+ .paper .description-grow>.description-print{display:block!important;visibility:hidden!important;min-height:22px!important;pointer-events:none!important}
+ .paper .description-grow>textarea{display:block!important;align-self:stretch!important;height:100%!important;min-height:22px!important;max-height:none!important;overflow:auto!important;resize:vertical!important;position:relative!important;z-index:1}
+ .paper .description-grow{overflow:visible!important}
+ .paper .desc{overflow:visible!important;height:auto!important}
+ #descriptionReader{width:min(720px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:85dvh;overflow:auto;padding:18px;border:1px solid #bfc8cf;border-radius:12px;background:#fff;color:#111}
+ #descriptionReader::backdrop{background:#0008}
+ .description-reader-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+ .description-reader-head h2{font-size:19px;margin:0}
+ #descriptionReaderRows section{border-top:1px solid #ddd;padding:14px 0}
+ .reader-description{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;line-height:1.55;font-size:16px;margin-top:8px;max-height:none}
+}
+@media print{#descriptionReader{display:none!important}.paper .description-grow{display:block!important}.paper .description-grow>.description-print{visibility:visible!important;display:block!important;white-space:pre-wrap!important;overflow-wrap:anywhere!important}}
+@media screen and (max-width:700px){#mobileDock .dock-editor{min-width:0;padding:10px 4px;font-size:11px;overflow-wrap:anywhere}}
+</style><style>@media screen and (max-width:700px){body.logged-in.view-editor #mobileDock{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}body.logged-in.view-editor #mobileDock .dock-editor{display:block;width:100%;min-width:0;padding:10px 3px;font-size:11px;line-height:1.25;white-space:normal}}</style><style id="bottom-print-menu-layout">
+@media screen{
+ body.logged-in.view-editor #mobileDock{position:fixed;z-index:100;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:6px;border-top:1px solid #d3dde6;background:#fff;box-shadow:0 -5px 15px #1112}
+ body.logged-in.view-editor #mobileDock .dock-home{display:none!important}
+ body.logged-in.view-editor #mobileDock .dock-editor{display:block;width:100%;min-width:0;min-height:46px;white-space:normal}
+ body.logged-in.view-editor main{padding-bottom:115px}
+ main .invoice-top-actions{display:none!important}
+ main .heading{display:none!important}
+ main .toolbar{margin:0 0 10px;min-width:0}
+ .invoice-drawer-actions{display:none;gap:8px;margin-bottom:10px}
+ body.view-editor .invoice-drawer-actions{display:grid}
+ .invoice-drawer-actions button{width:100%;text-align:left}
+ #printMenu{width:min(400px,calc(100vw - 24px));max-width:calc(100vw - 24px);border:1px solid #bbb;border-radius:12px;padding:20px;background:white;color:#171717}
+ #printMenu h2{margin:0 0 15px;font-size:21px}
+ #printMenu::backdrop{background:#0008}
+ #printMenu .print-menu-actions{display:grid;gap:10px}
+}
+@media print{#printMenu,.invoice-drawer-actions{display:none!important}}
+</style><style id="toast-safe-position">@media screen{#toast{z-index:1100;max-width:calc(100vw - 24px);width:max-content;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:1.4;box-shadow:0 4px 16px #0003;pointer-events:none}}</style><style id="floating-next-invoice-style">
+#floatingNextInvoice{display:none}
+@media screen{
+ body.logged-in.view-editor #floatingNextInvoice{display:block;position:fixed;right:max(14px,env(safe-area-inset-right));bottom:calc(var(--invoice-dock-height,76px) + 12px);z-index:101;min-height:46px;padding:12px 18px;border-radius:24px;background:#254f42;color:#fff;border:1px solid #254f42;box-shadow:0 4px 15px #0004;font-size:14px;font-weight:750}
+ body.logged-in.view-editor #floatingNextInvoice:disabled{opacity:.65;cursor:wait}
+ body.logged-in.view-editor.menu-open #floatingNextInvoice{display:none}
+ body.logged-in.view-editor main{padding-bottom:180px!important}
+}
+@media print{#floatingNextInvoice{display:none!important}}
+</style><style>.dashboard-revenue[hidden],#homeEmployees[hidden]{display:none!important}</style><style>.saved-ticket-entry{display:flex;flex-direction:column;gap:5px;min-width:0}.saved-ticket-entry>.ticket-delete,#appAside .saved .ticket-delete{min-height:38px;text-align:center;font-size:12px;color:#a52b32;background:#fff5f5;border:1px solid #edc9c9}body.theme-dark #appAside .saved .ticket-delete{color:#ffb7b7;background:#482c31;border-color:#79545a}#menuDelete{color:#a52b32}</style><style>.ticket-selection-bar{display:flex;flex-wrap:wrap;gap:8px;padding:9px 0;background:var(--panel,#fff);position:sticky;top:0;z-index:2}.ticket-selection-bar button{flex:1 1 130px;min-height:42px}.ticket-selection-bar small{flex:1 0 100%;font-size:12px;color:var(--muted,#555)}#menuLocal>.ticket-selection-bar{margin:0 14px}.ticket-selection-bar .ticket-delete{color:#a52b32;background:#fff5f5;border:1px solid #edc9c9}.ticket-selection-bar [hidden]{display:none!important}.ticket-selection-mark{display:block;font-size:12px;font-weight:700;margin-bottom:6px;color:#32694e}#appAside .saved .ticket-selected{outline:2px solid #32694e;outline-offset:-2px;background:#e6f3eb}body.theme-dark .ticket-selection-bar{background:#202b35}body.theme-dark #appAside .saved .ticket-selected{background:#294b3d}body.theme-dark .ticket-selection-mark{color:#a3e5be}</style><script>
+/* Installed iPhone web apps can draw behind the system status bar. */
+if(navigator.standalone===true&&(/iPhone|iPod|iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))){
+ document.documentElement.classList.add('ios-installed');
+}
+</script><style id="iphone-safe-area-layout">
+@media screen{
+ :root{--steel-safe-top:env(safe-area-inset-top,0px);--steel-safe-left:env(safe-area-inset-left,0px);--steel-safe-right:env(safe-area-inset-right,0px)}
+ /* The minimum handles older installed iOS web views reporting a zero inset. */
+ html.ios-installed{--steel-safe-top:max(44px,env(safe-area-inset-top,0px))}
+ body.logged-in header{height:auto;min-height:calc(62px + var(--steel-safe-top));padding-top:calc(10px + var(--steel-safe-top));padding-bottom:10px;padding-left:max(14px,calc(10px + var(--steel-safe-left)));padding-right:max(14px,calc(10px + var(--steel-safe-right)));width:100%;max-width:100vw;gap:8px;position:sticky;top:0;z-index:105}
+ body.logged-in header .header-user{flex:0 1 auto;min-width:0;gap:8px}
+ #menuToggle{flex:0 0 auto;min-width:84px;min-height:48px;white-space:nowrap;touch-action:manipulation;pointer-events:auto}
+ body.logged-in #appAside{padding-top:0;padding-right:max(20px,calc(12px + var(--steel-safe-right)));padding-left:max(20px,calc(12px + var(--steel-safe-left)));padding-bottom:calc(20px + env(safe-area-inset-bottom,0px));overscroll-behavior:contain}
+ #appAside .drawer-top{top:0;padding-top:calc(12px + var(--steel-safe-top));padding-bottom:14px;z-index:4}
+ #menuClose{min-height:48px;flex-shrink:0;touch-action:manipulation}
+ body:not(.menu-open) #menuBackdrop{display:none;pointer-events:none}
+ body.menu-open #menuBackdrop{pointer-events:auto}
+ #loginScreen{padding-top:max(24px,calc(16px + var(--steel-safe-top)))}
+}
+@media screen and (orientation:landscape){html.ios-installed{--steel-safe-top:env(safe-area-inset-top,0px)}}
+@media screen and (max-width:700px){
+ body.logged-in header .brand{flex-shrink:0}
+ #signedInName{max-width:clamp(50px,30vw,115px)}
+}
+</style><style id="usability-v68">@media screen{#status{display:block;white-space:normal;overflow-wrap:anywhere;font-size:12px;line-height:1.4;font-weight:650;padding:8px 10px;background:#eef4f1;border:1px solid #d6e4dd;border-radius:8px;color:#254f42}body.theme-dark #status{background:#233a35;border-color:#415d55;color:#d4eee4}#teamSearch{min-height:46px;font-size:16px}#appAside button:not(.remove){min-height:44px}#teamList button{line-height:1.35}#teamList button small{overflow-wrap:anywhere}.ticket-selection-bar{position:relative}#sessionRecovery{display:flex;flex-wrap:wrap;gap:8px}#sessionRecovery[hidden]{display:none!important}}@media screen and (max-width:700px){.paper input,.paper textarea,.paper select{font-size:16px}#mobileDock .dock-editor{min-height:50px;font-size:12px}#employee-name{font-size:16px}}</style><style>@media screen{.team-date-filter{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:10px}.team-date-filter label{min-width:0}.team-date-filter input{width:100%;min-width:0;min-height:44px;font-size:16px}.team-date-filter button{grid-column:1/-1}.pending-ticket-label{font-weight:700;color:#805200!important}body.theme-dark .pending-ticket-label{color:#ffd38a!important}}</style><style id="fip-dialog-compat">
+dialog.steel-fallback-dialog:not([open]){display:none!important}
+.steel-dialog-backdrop{position:fixed;inset:0;background:rgba(10,13,18,.73);z-index:10000}
+dialog.steel-fallback-dialog[open]{display:block;position:fixed;inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;box-sizing:border-box;width:min(94vw,650px);max-width:94vw;max-height:90vh;max-height:90dvh;overflow:auto;z-index:10001}
+#steelRockQuestion{width:min(90vw,440px);max-width:90vw;max-height:90vh;max-height:90dvh;overflow:auto;padding:20px;border:1px solid #a9a9a9;border-radius:14px;color:var(--text,#171717);background:var(--panel,#fff)}
+#steelRockQuestion::backdrop{background:rgba(10,13,18,.73)}
+#steelRockQuestion input{min-height:44px;font-size:16px;width:100%;margin:8px 0}
+#deleteInvoiceDialog{max-height:90vh;max-height:90dvh;overflow:auto}
+@media screen and (max-height:450px){#steelRockQuestion,#deleteInvoiceDialog,#printMenu{max-height:86vh;max-height:86dvh;overflow:auto}}
+</style><script id="fip-compat">
+(function(){
+ // Only plain JSON invoice records are cloned by this application.
+ if(typeof window.structuredClone!=='function')window.structuredClone=function(value){return JSON.parse(JSON.stringify(value))};
+ window.SteelRockShowDialog=function(dialog){
+   if(!dialog||dialog.open)return;
+   if(typeof dialog.showModal==='function'){dialog.showModal();return}
+   const prior=document.activeElement,backdrop=document.createElement('div');
+   backdrop.className='steel-dialog-backdrop';document.body.appendChild(backdrop);
+   dialog.classList.add('steel-fallback-dialog');dialog.setAttribute('open','');dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');
+   if(!('open' in dialog))Object.defineProperty(dialog,'open',{configurable:true,get:()=>dialog.hasAttribute('open')});
+   const focusable=()=>Array.from(dialog.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[tabindex="0"]')).filter(el=>!el.hidden&&el.getClientRects().length);
+   const keydown=e=>{
+     if(e.key==='Escape'){e.preventDefault();if(dialog.dispatchEvent(new Event('cancel',{cancelable:true})))dialog.close()}
+     if(e.key==='Tab'){const items=focusable();if(!items.length)return;const first=items[0],last=items[items.length-1];if(e.shiftKey&&(document.activeElement===first||!dialog.contains(document.activeElement))){e.preventDefault();last.focus()}else if(!e.shiftKey&&(document.activeElement===last||!dialog.contains(document.activeElement))){e.preventDefault();first.focus()}}
+   };
+   dialog.close=function(){
+     if(!dialog.hasAttribute('open'))return;
+     dialog.removeAttribute('open');dialog.removeAttribute('aria-modal');backdrop.remove();document.removeEventListener('keydown',keydown,true);dialog.dispatchEvent(new Event('close'));if(prior&&prior.isConnected)prior.focus();
+   };
+   document.addEventListener('keydown',keydown,true);
+   const target=dialog.querySelector('[autofocus]')||focusable()[0];if(target)target.focus();
+ };
+ window.SteelRockQuestion=function(message,options={}){
+   if(document.getElementById('steelRockQuestion'))return Promise.resolve(options.input?null:false);
+   const dialog=document.createElement('dialog');dialog.id='steelRockQuestion';dialog.setAttribute('aria-labelledby','steelRockQuestionTitle');
+   const heading=document.createElement('h2');heading.id='steelRockQuestionTitle';heading.textContent=options.title||'Confirm action';
+   const body=document.createElement('p');body.textContent=message;
+   const field=document.createElement('input');field.type='text';field.value=options.value||'';field.hidden=!options.input;field.setAttribute('aria-label',options.label||'Name');
+   const actions=document.createElement('div');actions.className='print-menu-actions';
+   const ok=document.createElement('button');ok.type='button';ok.className='primary';ok.textContent=options.ok||'Continue';
+   const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Cancel';cancel.autofocus=true;actions.append(ok,cancel);dialog.append(heading,body,field,actions);document.body.append(dialog);
+   return new Promise(resolve=>{
+     let finished=false;const no=options.input?null:false;
+     const finish=value=>{if(finished)return;finished=true;if(dialog.open)dialog.close();dialog.remove();resolve(value)};
+     ok.onclick=()=>finish(options.input?field.value:true);cancel.onclick=()=>finish(no);
+     dialog.addEventListener('cancel',e=>{e.preventDefault();finish(no)});dialog.addEventListener('close',()=>finish(no));
+     field.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ok.click()}});
+     try{window.SteelRockShowDialog(dialog)}catch(e){finish(no)}
+   });
+ };
+})();
+</script><script src="cloud-config.js?v=1"></script><script>if(!window.FieldProConfig.read()){location.replace('setup.html')}else if(location.hash.includes('access_token'))history.replaceState(null,'',location.pathname+location.search)</script><style>.logo-crop{background:white!important;display:flex;align-items:center;justify-content:flex-start;min-height:60px;aspect-ratio:auto!important}.logo-crop img{object-fit:contain!important;max-height:95px!important;width:100%!important;position:static!important}.logo-crop strong{font-size:clamp(18px,3vw,26px);overflow-wrap:anywhere;padding:6px;color:#183e35}.side-brand b{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.watermark[hidden],.logo-crop img[hidden],#restore[hidden]{display:none!important}</style></head><body class="auth-pending view-home"><section id="loginScreen" aria-label="Field Invoice Pro employee sign in"><div class="login-card"><img class="login-logo" alt="Field Invoice Pro watermark logo" src="icon.svg"><h1>Employee sign in</h1><p class="login-sub">Access your invoices securely from your phone or computer.</p><div id="loginAuthSlot"></div><div id="sessionRecovery" hidden><button id="retrySession" type="button">Retry connection</button><button id="useDifferentLogin" type="button">Use another login</button></div><p id="loginStatus" role="status">Checking your saved sign-in…</p><p class="login-note">Stay signed in on this device until you sign out or the session expires.</p></div></section><header><div class="brand"><img alt="Field Invoice Pro" src="icon.svg"><span>Field Invoice Pro</span></div><div class="header-user"><span id="signedInName"></span><button id="menuToggle" type="button" aria-controls="appAside" aria-expanded="false">☰ Menu</button></div></header><section id="homeScreen" aria-label="Invoice dashboard"><div class="home-eyebrow">FIELD INVOICE ENERGY SERVICES</div><h1 id="welcomeTitle">Your invoice workspace</h1><p class="home-sub">Choose a folder or create an invoice. Team documents are organized by employee.</p><div class="dashboard-metrics" aria-label="Your invoice summary"><div class="dashboard-stat"><small>My invoices created</small><strong id="myInvoiceTotal">—</strong><span>Shared + locally saved</span></div><div class="dashboard-stat"><small>My shared invoices</small><strong id="mySharedTotal">—</strong><span>Visible to linked staff</span></div><div class="dashboard-stat"><small>My invoices this month</small><strong id="myMonthTotal">—</strong><span>By invoice date</span></div></div><div class="dashboard-revenue" hidden aria-label="Administrator-only company invoiced amounts before GST"><div class="dashboard-stat dashboard-money"><small>Company total invoiced (CAD)</small><strong id="myInvoicedTotal">—</strong><span>Before GST · all dates</span></div><div class="dashboard-stat dashboard-money"><small>Company invoiced this month (CAD)</small><strong id="myMonthInvoiced">—</strong><span>Before GST · invoice date</span></div></div><p class="dashboard-note" id="dashboardStatus">Invoice totals load after sign-in.</p><button id="refreshCompanyTotals" type="button" hidden>Refresh company totals</button><div class="home-tiles"><button class="home-tile" id="homeMine" type="button"><b>My invoices</b><small>View the invoices you created.</small></button><button class="home-tile" id="homeEmployees" type="button"><b>Employee folders</b><small>Open linked employees' shared invoices.</small></button><button class="home-tile" id="homeNew" type="button"><b>Current Ticket</b><small>Return to your current invoice or saved draft.</small></button><button class="home-tile" id="homeBlank" type="button"><b>New Invoice</b><small>Start a blank service invoice.</small></button><button class="home-tile" id="homeTemplates" type="button"><b>Job templates</b><small>Reuse saved descriptions, prices and equipment charges on a new invoice.</small></button></div><p class="future-note">Invoice counts exclude unsaved drafts. Timesheet entries are stored separately on your device.</p></section><div id="menuBackdrop"></div><nav id="mobileDock" aria-label="Quick invoice actions">
+  <button id="dockNew" type="button" class="dock-home">Current Ticket</button>
+  <button id="dockMine" type="button" class="dock-home">My invoices</button>
+  <button id="dockMenu" type="button" class="dock-home">☰ Menu</button>
+  <button id="dockPreview" type="button" class="dock-editor">Preview</button>
+  <button id="dockSave" type="button" class="dock-editor">Save invoice</button>
+  <button id="dockShareImage" type="button" class="dock-editor">Share Image</button>
+  <button id="dockEditorMenu" type="button" class="dock-editor">Print menu</button>
+</nav><button id="floatingNextInvoice" type="button" aria-label="Create next invoice">＋ Next Invoice</button><div class="shell"><aside id="appAside" aria-label="Invoice menu"><div class="drawer-top"><div class="drawer-account"><small>SIGNED IN AS</small><strong id="drawerIdentity">Employee</strong><span id="menuInvoiceCount" aria-live="polite">Loading invoice count…</span></div><button id="menuClose" type="button" aria-label="Close menu">Close ✕</button></div>
+<nav class="drawer-shortcuts" aria-label="Invoice navigation"><button id="menuHome" type="button">Dashboard</button><button id="menuMine" type="button">My invoices folder</button><button class="primary" id="new" type="button">＋ Blank invoice</button><button id="newPrevious" type="button" title="Copy your previous ticket details">＋ Next Invoice</button></nav>
+<details id="menuTemplates" class="menu-section"><summary>Job templates</summary>
+ <div class="template-controls">
+  <label for="templateChoice">Saved templates<select id="templateChoice" aria-label="Choose job template"><option value="">Select a template</option></select></label>
+  <p id="templateCount" class="hint">Job templates are saved on this device for your employee account.</p>
+  <button type="button" id="templateApply" class="primary">Create new invoice from template</button>
+  <button type="button" id="templateSave">Save current invoice as template</button>
+  <button type="button" id="templateDelete" class="danger">Delete selected template</button>
+ </div>
+</details>
+<details id="menuSettings" class="menu-section"><summary>⚙ Settings</summary><form id="preferencesForm" class="menu-preferences">
+  <label for="prefFuelPercent">Fuel surcharge (%)<input id="prefFuelPercent" type="number" inputmode="decimal" min="0" max="100" step="0.1" value="15" required></label>
+  <label for="prefHotelRate">Hotel fee per night (CAD), plus $50 subsistence<input id="prefHotelRate" type="number" inputmode="decimal" min="0" max="100000" step="0.01" value="150" required></label>
+  <label for="prefAppearance">Appearance<select id="prefAppearance"><option value="light">Light mode</option><option value="dark">Dark mode</option></select></label>
+  <p class="hint">Rates are defaults for new invoices on this device. Existing saved invoices keep their original amounts. The invoice print layout always stays light.</p>
+  <button type="submit" class="primary" id="savePreferences">Save settings</button>
+</form></details>
+<details id="menuFolders" class="menu-section"><summary>Employee folders</summary><h2>EMPLOYEE</h2><label class="employee-meta" for="employee-name">Name on this invoice<input id="employee-name" maxlength="100" autocomplete="name" placeholder="Enter employee name"></label><p id="employeeNameTicket" class="hint"></p><button id="useMyInvoiceName" type="button">Use my name</button> <button id="saveInvoiceName" type="button" class="primary">Save Name</button><p id="employeeNameStatus" class="hint" role="status" aria-live="polite">The name changes Sold By on this ticket, not invoice ownership.</p><section id="teamPanel" class="team-panel" aria-label="Shared team invoices">
+  <h2>EMPLOYEE FOLDERS</h2>
+  <p id="teamStatus" class="hint" role="status">Sign in to share invoices with your team.</p>
+  <form id="teamLogin">
+    <label>Email address
+      <input id="teamEmployeeId" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="you@yourcompany.ca" maxlength="254" required>
+    </label>
+    <label>Password
+      <input id="teamAccessCode" type="password" autocomplete="current-password" placeholder="Your password" required>
+    </label>
+    <button type="submit" class="primary">Sign in to team invoices</button>
+    <button id="createCompanyLogin" type="button">Create account / accept invitation</button><p class="hint">Use the email approved by your company administrator. Email verification is required.</p><p><a href="setup.html">Connect or set up a company</a></p>
+  </form>
+  <div id="teamAccount" hidden>
+    <p id="teamIdentity" class="hint"></p>
+    <div class="team-actions">
+      <button id="teamRefresh" type="button">Refresh shared invoices</button>
+      <button id="teamUpload" type="button">Retry pending uploads</button><p id="pendingUploadStatus" class="hint" role="status" aria-live="polite">Local invoices upload automatically when connected.</p>
+      <button id="teamSignOut" type="button">Sign out</button>
+    </div>
+    <div class="team-employees-heading">
+      <strong>EMPLOYEES</strong>
+      <span id="teamEmployeesSummary" class="hint">Select an employee to see their invoices.</span>
+    </div>
+    <div id="teamEmployeeBubbles" class="employee-bubbles" role="group" aria-label="Choose an employee to view invoices"></div>
+    <label>Find shared invoice<input id="teamSearch" type="search" inputmode="search" placeholder="Ticket #, customer, site, employee or date" autocomplete="off"></label>
+    <div class="team-date-filter"><label>From date<input id="teamDateFrom" type="date"></label><label>To date<input id="teamDateTo" type="date"></label><button id="teamClearFilters" type="button">Clear filters</button></div><p id="teamCount" class="hint" aria-live="polite"></p>
+    <p id="teamDateOrder" class="hint" aria-live="polite">Sorted by invoice date · newest first</p>
+    <div class="ticket-selection-bar"><button id="teamSelectInvoice" type="button" hidden>Delete invoices</button><button id="teamSelectAllDelete" type="button" hidden>Select all shown</button><button id="teamDeleteSelected" class="ticket-delete" type="button" hidden disabled>Delete Selected Invoices</button><small id="teamSelectedLabel" role="status" hidden></small><small id="deleteResult" role="status" aria-live="polite"></small><button id="teamSelectPDF" type="button" hidden>Save Invoice to PDF</button><button id="teamSelectAllPDF" type="button" hidden>Select all shown</button><button id="teamSaveSelectedPDF" class="primary" type="button" hidden disabled>Save Selected PDF (0)</button><small id="teamPDFLabel" role="status" hidden></small></div><div id="teamList" class="saved"></div>
+  </div>
+</section></details>
+<details id="menuLocal" class="menu-section"><summary>Saved on this device</summary><div class="ticket-selection-bar"><button id="localSelectInvoice" type="button" hidden>Delete invoices</button><button id="localSelectAllDelete" type="button" hidden>Select all shown</button><button id="localDeleteSelected" class="ticket-delete" type="button" hidden disabled>Delete Selected Invoices</button><small id="localSelectedLabel" role="status" hidden></small></div><div id="saved" class="saved"></div></details><h2>TOOLS</h2><div class="invoice-drawer-actions"><button id="menuDuplicate" type="button">Duplicate current invoice</button><button id="menuDelete" type="button">Delete current invoice</button></div><a class="team-admin-link" id="administratorLink" href="./admin/" hidden>Administrator — Company & employees</a><button id="settings">Company settings</button><button id="backup" style="margin-top:8px">Export backup</button><button id="restore" hidden>Import backup</button><input type="file" id="file" accept="application/json" hidden><p class="hint">Invoices are saved in this browser on this device. Export a backup to keep a separate copy or move to another device.</p></aside><main><div class="heading"><div><div class="eyebrow">INVOICE WORKSPACE</div><h1>Your service invoice.</h1><p class="sub">The original layout. Ready for your next job.</p></div><div class="actions invoice-top-actions"><button id="preview-invoice" type="button">Preview</button><button id="save">Save invoice</button><button class="primary" id="save-pdf" type="button">Save PDF</button><button id="save-image" type="button">Save Image (PNG)</button><button id="share-image" type="button">Share Image</button><button id="print" type="button">Print</button></div></div><div class="toolbar"><span class="status" id="status" role="status" aria-live="polite">Blank invoice · Draft saved automatically</span><div class="actions invoice-top-actions"><button id="blank">Print blank form</button><button id="duplicate">Duplicate</button><button id="delete">Delete</button></div></div><article class="paper"><img class="watermark" src="icon.svg" alt=""><div class="side-brand"><b>Your company</b><span>Invoice</span></div><div class="paper-head"><div class="logo-crop"><img src="icon.svg" alt="Company logo" hidden><strong id="invoiceCompanyName">Your company</strong></div><div><label class="invoice-number"><span class="sr-only">Invoice number</span><input data-f="number" aria-label="Invoice number" placeholder="00001"></label><label class="field boxed"><span>DATE</span><input type="date" data-f="date"></label><label class="field boxed"><span>TAX REG NO.<br>N° DE TAXE</span><input data-b="tax" aria-label="Tax registration number"></label></div></div><div class="parties boxed"><div><label class="field"><span>SHIP TO<br>EXPÉDIER À</span><input data-b="name" placeholder="Company name"></label><label class="field"><span>ADDRESS<br>ADRESSE</span><input data-b="address" placeholder="Street, city, province, postal code"></label><label class="field"><span>Email</span><input data-b="email" placeholder="Email address"></label><label class="field"><span>Phone</span><input data-b="phone" placeholder="Phone number"></label></div><div><label class="field"><span>SOLD TO<br>VENDU À</span><input data-f="customer" placeholder="Customer or company name"></label><label class="field"><span>ADDRESS<br>ADRESSE</span><input data-f="address" placeholder="Street, city, province, postal code"></label><label class="field"><span>Email / phone</span><input data-f="contact" placeholder="Customer contact"></label><label class="field"><span>Job / site location</span><input data-f="location" placeholder="Site address or LSD"></label></div></div><div class="details"><label class="field"><span>CUSTOMER’S ORDER<br>COMMANDE DU CLIENT</span><input data-f="po"></label><label class="field"><span>SOLD BY<br>VENDU PAR</span><input data-f="soldBy"></label><label class="field"><span>TERMS<br>CONDITIONS</span><input data-f="terms" placeholder="e.g. Net 30"></label><label class="field"><span>FOB<br>FAB</span><input data-f="fob"></label><label class="field"><span>Via</span><input data-f="via"></label></div><div class="table-wrap"><table><colgroup><col class="row-action"><col style="width:10%"><col style="width:46%"><col style="width:16%"><col style="width:10%"><col style="width:18%"></colgroup><thead><tr><th class="row-action" title="Delete a line" aria-label="Delete a line">×</th><th>QUANTITY<br>QUANTITÉ</th><th>DESCRIPTION</th><th>PRICE<br>PRIX</th><th>UNIT<br>UNITÉ</th><th style="text-align:center">AMOUNT<br>MONTANT</th></tr></thead><tbody id="rows"></tbody></table></div><div class="table-actions"><button id="add" type="button">＋ Add line</button><button id="remove-last" type="button">− Delete last line</button><button id="add-fuel" type="button">＋ Add 15% fuel line</button><button id="add-hotel" type="button">＋ Add hotel line</button><span id="line-count" aria-live="polite">18 lines</span><button id="note" type="button">＋ Description only</button><button id="copy-description">Use copied job description</button><button id="undo-description" hidden>Undo copied description</button></div><div class="bottom"><label class="field" style="border:0;padding-left:0"><span>Notes / payment instructions</span><textarea data-f="notes" rows="3" placeholder="Payment details, job notes or a thank-you."></textarea></label><div class="totals"><div><span>Subtotal</span><strong id="subtotal"></strong></div><div><span id="gstLabel">GST / tax</span><span id="gsttotal"></span></div><div class="grand"><span>Total <small style="font-size:10px">CAD</small></span><span id="total"></span></div></div></div><div class="foot">PREPARED WITH FIELD INVOICE</div></article></main></div><dialog id="deleteInvoiceDialog" aria-labelledby="deleteInvoiceHeading" style="max-width:min(90vw,430px);padding:20px;border:1px solid #a9a9a9;border-radius:14px"><h2 id="deleteInvoiceHeading">Confirm invoice deletion</h2><p id="deleteInvoiceMessage"></p><p id="deleteInvoiceNumbers" style="overflow-wrap:anywhere;font-weight:600"></p><div class="print-menu-actions"><button id="confirmDeleteInvoices" class="ticket-delete" type="button">Permanently delete</button><button id="cancelDeleteInvoices" type="button" autofocus>Cancel</button></div></dialog><dialog id="printMenu"><h2>Print menu</h2><div class="print-menu-actions"><button id="printCurrent" type="button">Print current invoice</button><button id="printSavePDF" type="button">Save PDF</button><button id="printSaveImage" type="button">Save Image</button><button id="printBlank" type="button">Print blank form</button><button id="closePrintMenu" type="button">Cancel</button></div></dialog><dialog id="business"><h2>Your business details</h2><p class="hint">Used as the default on new invoices. Existing saved invoices keep their own details.</p><form id="businessform"><div id="businessfields"></div><div class="actions"><button type="button" id="cancel">Cancel</button><button class="primary">Save details</button></div></form></dialog><div id="toast" role="status"></div><script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)],keyInitial=window.FieldProConfig.cacheKey('guest');
+let key=keyInitial,workspaceAccount=null;
+// Remove abandoned cloud sign-in token, but preserve invoices and drafts.
+
+let db={business:{name:'',tax:'',address:'',email:'',phone:'',logo:'',gstRate:5,terms:'',fuelRate:15,hotelRate:150,subRate:50},invoices:[],draft:null};
+const blankRow=()=>({qty:'',description:'',price:'',unit:''});const uid=()=>globalThis.crypto?.randomUUID?.()||('inv-'+Date.now()+'-'+Math.random().toString(36).slice(2));const money=n=>new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(n);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Per-employee, per-browser defaults. Never change prices on saved invoices when preferences change.
+const prefDefaults={fuelPercent:15,hotelNightlyRate:150,appearance:'light'};
+let preferences={...prefDefaults};
+const bounded=(value,min,max,fallback)=>{const n=Number(value);return Number.isFinite(n)&&n>=min&&n<=max?n:fallback};
+function applyAppearance(){
+  document.body.classList.toggle('theme-dark',preferences.appearance==='dark');
+  const fuel=document.getElementById('prefFuelPercent'),hotel=document.getElementById('prefHotelRate'),appearance=document.getElementById('prefAppearance');
+  if(fuel)fuel.value=String(preferences.fuelPercent);
+  if(hotel)hotel.value=String(preferences.hotelNightlyRate);
+  if(appearance)appearance.value=preferences.appearance;
+  const addFuel=document.getElementById('add-fuel');
+  if(addFuel)addFuel.textContent='＋ Add '+preferences.fuelPercent+'% fuel line';
+}
+function loadEmployeePreferences(userId){
+  preferences={...prefDefaults};
+  if(userId){
+    try{
+      const stored=JSON.parse(localStorage.getItem(window.FieldProConfig.prefix+'preferences:'+userId)||'null');
+      if(stored&&typeof stored==='object'){
+        preferences.fuelPercent=bounded(stored.fuelPercent,0,100,15);
+        preferences.hotelNightlyRate=bounded(stored.hotelNightlyRate,0,100000,150);
+        preferences.appearance=stored.appearance==='dark'?'dark':'light';
+      }
+    }catch(error){console.warn('Employee preferences unavailable',error)}
+  }
+  applyAppearance();
+}
+window.SteelRockPreferences={syncEmployee:loadEmployeePreferences,get current(){return {...preferences}}};
+document.getElementById('preferencesForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const userId=window.SteelRockCloud?.user?.id;
+  if(!userId){toast('Sign in before saving settings.');return}
+  const fuelRaw=document.getElementById('prefFuelPercent').value;
+  const hotelRaw=document.getElementById('prefHotelRate').value;
+  const appearance=document.getElementById('prefAppearance').value;
+  const fuel=Number(fuelRaw),hotel=Number(hotelRaw);
+  if(!fuelRaw.trim()||!hotelRaw.trim()||!Number.isFinite(fuel)||fuel<0||fuel>100||
+     !Number.isFinite(hotel)||hotel<0||hotel>100000||!['light','dark'].includes(appearance)){
+    toast('Enter a fuel percentage from 0 to 100 and a hotel rate from $0 to $100,000.');return
+  }
+  const next={fuelPercent:Math.round(fuel*10)/10,hotelNightlyRate:Math.round(hotel*100)/100,appearance};
+  try{localStorage.setItem(window.FieldProConfig.prefix+'preferences:'+userId,JSON.stringify(next))}
+  catch(error){toast('Settings could not be saved on this device.');return}
+  preferences=next;applyAppearance();toast('Settings saved for new invoices on this device');
+});
+function nextNumber(source=null,sharedRows=window.SteelRockAutoSave?.cachedRows?.()||[]){
+ const cloud=window.SteelRockCloud,owner=cloud?.user?.id,profile=cloud?.profile;
+ const numeric=v=>/^\d+$/.test(String(v??''))&&Number.isSafeInteger(Number(v))?Number(v):0;
+ const start=numeric(profile?.ticket_start)||1;
+ const own=inv=>!!owner&&(inv.cloudId?inv.cloudOwnerId===owner:inv.autoSaveOwnerId===owner||(!inv.autoSaveOwnerId&&inv.employeeName===profile?.display_name));
+ const local=db.invoices.filter(own).map(i=>numeric(i.number));
+ const shared=(Array.isArray(sharedRows)?sharedRows:[]).filter(r=>r.created_by===owner).map(r=>numeric(r.invoice_number));
+ const sourceNumber=source&&own(source)?numeric(source.number):0;
+ return String(Math.max(start,numeric(profile?.next_ticket_number),Math.max(start-1,sourceNumber,...local,...shared)+1)).padStart(5,'0');
+}
+function fresh(){return {id:uid(),business:{...db.business},number:nextNumber(),employeeName:db.employeeName||'',date:'',customer:'',address:'',contact:'',location:'',po:'',soldBy:'',terms:String(db.business.terms||''),fob:'',via:'',notes:'',gst:Number(db.business.gstRate??5),pst:0,rows:Array.from({length:18},(_,i)=>i===1?{...blankRow(),qty:'1',description:'Fuel surcharge @ '+preferences.fuelPercent+'% × first line',formula:'fuelPct',fuelPercent:preferences.fuelPercent}:blankRow())}}let current=db.draft||fresh();let timer;
+window.FieldProWorkspace={switchAccount(account,company){
+  if(workspaceAccount===account){if(company)db.business=structuredClone(company);return false}
+  workspaceAccount=account;key=window.FieldProConfig.cacheKey(account);
+  db={business:structuredClone(company||{name:'',address:'',tax:'',email:'',phone:'',logo:'',gstRate:5,terms:'',fuelRate:15,hotelRate:150,subRate:50}),invoices:[],draft:null};
+  if(account){try{const cached=JSON.parse(localStorage.getItem(key));if(cached&&Array.isArray(cached.invoices)){db.invoices=cached.invoices;db.draft=cached.draft||null;db.employeeName=cached.employeeName||''}}catch(e){};}
+  current=db.draft||fresh();if(!current.cloudId&&!current.autoSaveOwnerId)current.autoSaveOwnerId=account;
+  render();return true;
+}};
+function positionToast(){const message=$('#toast'),dock=$('#mobileDock');const visible=dock&&dock.getClientRects().length&&getComputedStyle(dock).display!=='none';const height=visible?dock.getBoundingClientRect().height:0;document.documentElement.style.setProperty('--invoice-dock-height',Math.ceil(height)+'px');const next=$('#floatingNextInvoice');const extra=next&&next.getClientRects().length?next.getBoundingClientRect().height+12:0;message.style.bottom='max(calc('+Math.ceil(height+extra+14)+'px + env(safe-area-inset-bottom, 0px)), 20px)'}
+function toast(t){const message=$('#toast');message.textContent=t;positionToast();message.style.display='block';clearTimeout(timer);timer=setTimeout(()=>message.style.display='none',4200)}
+window.addEventListener('resize',positionToast);
+if(window.ResizeObserver){const dock=$('#mobileDock');if(dock)new ResizeObserver(positionToast).observe(dock)}
+function persist(){db.draft=current;if(!workspaceAccount)return true;try{localStorage.setItem(key,JSON.stringify(db));$('#status').textContent='Draft saved on this device';window.SteelRockAutoSave?.changed();return true}catch(e){$('#status').textContent='Storage unavailable — export a backup';toast('Could not save on this device. Export a backup.');return false}}
+function isFuelRow(row){return row?.formula==='fuel15'||row?.formula==='fuelPct'}
+function fuelRate(row){return row?.formula==='fuel15'?15:bounded(row?.fuelPercent,0,100,15)}
+function numericCharge(value){const cleaned=String(value??'').trim().replace(/[$,\s]/g,'');const n=Number(cleaned);return Number.isFinite(n)?n:0}
+function combinedHotelRate(description){
+ const text=String(description??'');
+ const hotel=text.match(/\bhotel(?:\s+accommodation)?\s*@\s*\$?\s*(\d+(?:,\d{3})*(?:\.\d{1,2})?)(?![\d.,])/i);
+ const sub=text.match(/\bsub(?:sistence)?\.?\s*@\s*\$?\s*(\d+(?:,\d{3})*(?:\.\d{1,2})?)(?![\d.,])/i);
+ if(!hotel||!sub)return null;
+ return (Math.round(numericCharge(hotel[1])*100)+Math.round(numericCharge(sub[1])*100))/100;
+}
+function syncHotelRates(){
+ current.rows.forEach((row,i)=>{
+   if(isFuelRow(row))return;
+   const rate=combinedHotelRate(row.description);
+   const price=document.querySelector('[data-i="'+i+'"][data-r="price"]');
+   if(rate!==null){
+     row.price=rate.toFixed(2);
+     if(price){price.value=row.price;price.readOnly=true;price.title='Automatic: hotel + subsistence. Change amounts in the description.'}
+   }
+ });
+}
+function rowChargeCents(row){return Math.round(numericCharge(row?.qty)*numericCharge(row?.price)*100)}
+function baseCents(inv){const first=inv.rows.find(r=>r&&!isFuelRow(r));return first?rowChargeCents(first):0}
+function lineCents(inv,index){const r=inv.rows[index];if(!r)return 0;if(isFuelRow(r))return Math.round(baseCents(inv)*fuelRate(r)/100);return rowChargeCents(r)}
+function syncFuel(){current.rows.forEach((r,i)=>{if(isFuelRow(r)){const rate=fuelRate(r);r.qty='1';r.price=(lineCents(current,i)/100).toFixed(2);r.description='Fuel surcharge @ '+rate+'% × '+money(baseCents(current)/100)}['qty','price','description'].forEach(k=>{const el=document.querySelector(`[data-i="${i}"][data-r="${k}"]`);if(el){el.readOnly=isFuelRow(r);el.title=isFuelRow(r)?'Automatic: '+fuelRate(r)+'% of the first line amount':'';if(isFuelRow(r))el.value=r[k]}})})}
+function totals(inv=current){const subtotal=(Array.isArray(inv.rows)?inv.rows:[]).reduce((s,r,i)=>s+lineCents(inv,i),0);const rate=bounded(inv.gst??inv.business?.gstRate,0,100,5);const gst=Math.round(subtotal*rate/100),pst=0;return {subtotal:subtotal/100,gst:gst/100,pst:pst/100,total:(subtotal+gst+pst)/100}}
+function calc(){syncHotelRates();syncFuel();syncHotelRates();const t=totals();const label=$('#gstLabel');if(label)label.textContent='GST / tax '+bounded(current.gst,0,100,5)+'%';$('#subtotal').textContent=money(t.subtotal);$('#gsttotal').textContent=money(t.gst);$('#total').textContent=money(t.total);$$('[data-amount]').forEach(e=>{const r=current.rows[+e.dataset.amount];e.textContent=r&&String(r.qty??'').trim()!==''&&String(r.price??'').trim()!==''?money(lineCents(current,+e.dataset.amount)/100):''})}
+function renderRows(){if(!Array.isArray(current.rows))current.rows=[];$('#rows').innerHTML=current.rows.map((r,i)=>`<tr><td class="row-action"><button type="button" class="remove" aria-label="Delete line ${i+1}" title="Delete line ${i+1}" data-remove="${i}">×</button></td><td><input aria-label="Quantity line ${i+1}" type="number" min="0" step="any" data-i="${i}" data-r="qty" value="${esc(r.qty)}"></td><td class="desc"><div class="description-grow"><textarea wrap="soft" aria-label="Description line ${i+1}" rows="1" data-i="${i}" data-r="description" placeholder="Describe the work or item">${esc(r.description)}</textarea><div class="description-print" aria-hidden="true">${esc(r.description)}</div></div></td><td><input aria-label="Price line ${i+1}" type="number" step=".01" data-i="${i}" data-r="price" value="${esc(r.price)}"></td><td class="desc"><input aria-label="Unit line ${i+1}" data-i="${i}" data-r="unit" value="${esc(r.unit)}"></td><td class="amount" data-amount="${i}"></td></tr>`).join('');$('#line-count').textContent=current.rows.length+' line'+(current.rows.length===1?'':'s');calc();resize()}
+function resize(){
+ document.querySelectorAll('textarea').forEach(t=>{
+   if(t.dataset.r==='description'){
+     const mirror=t.nextElementSibling;
+     if(mirror?.classList.contains('description-print'))mirror.textContent=t.value+'\n';
+     return;
+   }
+   if(t.getClientRects().length&&t.clientWidth>0){t.style.height='auto';t.style.height=Math.max(22,t.scrollHeight+2)+'px';}
+ });
+}
+let selectingLocalTicket=false,selectedLocalTicketIds=new Set(),localDeletionBusy=false;
+function canSelectLocalTicket(inv){
+  const profile=window.SteelRockCloud?.profile,ownerId=window.SteelRockCloud?.user?.id;
+  return Boolean(profile?.active&&(inv.cloudId?inv.cloudOwnerId===ownerId:(!inv.autoSaveOwnerId||inv.autoSaveOwnerId===ownerId)&&String(inv.employeeName||'').trim().toLowerCase()===String(profile.display_name||'').trim().toLowerCase()));
+}
+function savedList(){
+  const localDate=i=>/^\d{4}-\d{2}-\d{2}$/.test(String(i.date||''))?i.date:'0000-00-00';
+  const profile=window.SteelRockCloud?.profile,ownerId=window.SteelRockCloud?.user?.id;const isAdmin=profile?.role==='employer'&&profile.active===true;
+  const sorted=db.invoices.filter(i=>profile?.active&&(i.cloudId?(isAdmin||i.cloudOwnerId===ownerId):(i.autoSaveOwnerId?i.autoSaveOwnerId===ownerId:String(i.employeeName||'').trim().toLowerCase()===String(profile.display_name||'').trim().toLowerCase()))).sort((a,b)=>
+    localDate(b).localeCompare(localDate(a))||
+    (Number(b.number||0)-Number(a.number||0))||
+    String(a.id||'').localeCompare(String(b.id||''))
+  );
+  const eligible=sorted.filter(canSelectLocalTicket);
+  const eligibleIds=new Set(eligible.map(i=>i.id));
+  for(const id of selectedLocalTicketIds)if(!eligibleIds.has(id))selectedLocalTicketIds.delete(id);
+  $('#localSelectInvoice').hidden=!selectingLocalTicket&&!eligible.length;
+  $('#localSelectInvoice').disabled=localDeletionBusy;
+  $('#localSelectInvoice').textContent=selectingLocalTicket?'Cancel selection':'Delete invoices';
+  $('#localSelectAllDelete').hidden=!selectingLocalTicket;
+  $('#localSelectAllDelete').disabled=localDeletionBusy||!eligible.length;
+  $('#localSelectAllDelete').textContent=eligible.length&&eligible.every(i=>selectedLocalTicketIds.has(i.id))?'Clear selection':'Select all shown';
+  $('#localDeleteSelected').hidden=!selectingLocalTicket;
+  $('#localDeleteSelected').disabled=!selectedLocalTicketIds.size||localDeletionBusy;
+  $('#localDeleteSelected').textContent=localDeletionBusy?'Deleting…':'Delete Selected Invoices ('+selectedLocalTicketIds.size+')';
+  $('#localSelectedLabel').hidden=!selectingLocalTicket;
+  $('#localSelectedLabel').textContent=selectedLocalTicketIds.size+' selected. Only your own invoices can be deleted.';
+  $('#saved').innerHTML=sorted.length?sorted.map(i=>{
+    const state=i.cloudSyncPending?'Pending team upload':i.cloudId?'Shared team copy':'On this device only';
+    const owned=canSelectLocalTicket(i);
+    const selected=selectingLocalTicket&&selectedLocalTicketIds.has(i.id);
+    const marker=selectingLocalTicket&&owned?'<span class="ticket-selection-mark">'+(selected?'☑ Selected':'☐ Select')+'</span>':'';
+    const selection=selectingLocalTicket?' aria-pressed="'+String(selected)+'"'+(selected?' class="ticket-selected"':'')+(!owned||localDeletionBusy?' disabled':''):'';
+    return `<button type="button" data-open="${esc(i.id)}"${selection}>${marker}${esc(i.number||'Unnumbered invoice')}<small>Date: ${esc(i.date||'Not set')} · ${esc(i.customer||'No customer')}${isAdmin?' · '+money(totals(i).total):''}</small><small>Employee: ${esc(i.invoiceDisplayName||i.employeeName||'Unassigned')} · ${esc(state)}</small>${i.uploadError?'<small class="pending-ticket-label">'+esc(i.uploadError)+'</small>':''}</button>`;
+  }).join(''):'<p class="empty">Your saved invoices will appear here. Start with the blank form.</p>';
+  window.SteelRockDashboard?.refresh();
+}
+$('#localSelectInvoice').onclick=()=>{if(localDeletionBusy)return;selectingLocalTicket=!selectingLocalTicket;selectedLocalTicketIds.clear();savedList()};
+$('#localSelectAllDelete').onclick=()=>{
+  if(!selectingLocalTicket||localDeletionBusy)return;
+  const eligible=db.invoices.filter(canSelectLocalTicket);
+  const all=eligible.every(i=>selectedLocalTicketIds.has(i.id));
+  for(const i of eligible){if(all)selectedLocalTicketIds.delete(i.id);else selectedLocalTicketIds.add(i.id)}
+  savedList();
+};
+$('#localDeleteSelected').onclick=async()=>{
+  if(!selectingLocalTicket||!selectedLocalTicketIds.size||localDeletionBusy)return;
+  const ids=db.invoices.filter(i=>selectedLocalTicketIds.has(i.id)&&canSelectLocalTicket(i)).map(i=>i.id);
+  localDeletionBusy=true;savedList();
+  try{
+    const deleted=await window.SteelRockDeleteLocals?.(ids)||[];
+    for(const id of deleted)selectedLocalTicketIds.delete(id);
+    if(!selectedLocalTicketIds.size)selectingLocalTicket=false;
+  }catch(error){toast('Could not delete invoices: '+error.message)}
+  finally{localDeletionBusy=false;savedList()}
+};
+function safeCompanyLogo(value){return /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(String(value||''))&&String(value).length<=190000?String(value):''}
+function renderCompanyBrand(){const business=current.business||db.business||{},logo=safeCompanyLogo(business.logo),name=business.name||'Your company';const img=$('.logo-crop img'),wm=$('.watermark');if(img){img.src=logo||'icon.svg';img.alt=name;img.hidden=!logo}if(wm){wm.src=logo||'icon.svg';wm.hidden=!logo}const nameEl=$('#invoiceCompanyName');if(nameEl){nameEl.textContent=name;nameEl.hidden=!!logo}const side=$('.side-brand b');if(side)side.textContent=name;const header=$('header .brand span');if(header)header.textContent=db.business.name||'Field Invoice Pro';const headerLogo=$('header .brand img');if(headerLogo)headerLogo.src=safeCompanyLogo(db.business.logo)||'icon.svg';}
+function render(){current.gst=bounded(current.gst??current.business?.gstRate,0,100,5);current.pst=0;renderCompanyBrand();$('#employee-name').value=current.invoiceDisplayName??current.employeeName??'';$$('[data-f]').forEach(e=>e.value=current[e.dataset.f]??'');$$('[data-b]').forEach(e=>e.value=current.business[e.dataset.b]||'');renderRows();savedList();if($('#undo-description'))$('#undo-description').hidden=!current.descriptionBeforeCopy;if(window.steelRockTeamReadOnly)window.steelRockTeamReadOnly()}
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='employee-name'){if(t.readOnly||t.disabled)return;const cloud=window.SteelRockCloud; if(!cloud?.profile?.active)return;if(current.cloudId&&current.cloudOwnerId!==cloud.user?.id&&cloud.profile.role!=='employer')return;if(!current.cloudId){if(current.autoSaveOwnerId&&current.autoSaveOwnerId!==cloud.user?.id)return;current.autoSaveOwnerId=cloud.user.id;current.employeeName=cloud.profile.display_name;}current.invoiceDisplayName=t.value;current.soldBy=t.value;$('#employeeNameStatus').textContent='Name edited. Tap Save Name to confirm.';const sold=$('[data-f="soldBy"]');if(sold)sold.value=t.value;persist();savedList();}if(t.dataset.f){current[t.dataset.f]=t.value;if(t.dataset.f==='number'){current.manualTicketNumber=true;delete current.autoTicketNumber;}if(['gst','pst'].includes(t.dataset.f)){current[t.dataset.f]=Math.min(100,Math.max(0,Number(t.value)||0))}calc();persist()}if(t.dataset.b){if(t.readOnly)return;current.business[t.dataset.b]=t.value;$$(`[data-b="${t.dataset.b}"]`).filter(x=>x!==t).forEach(x=>x.value=t.value);persist()}if(t.dataset.r){current.rows[+t.dataset.i][t.dataset.r]=t.value;if(t.dataset.r==='description'){const row=current.rows[+t.dataset.i];if(+t.dataset.i>0&&/fuel.*15\s*%/i.test(t.value)&&!isFuelRow(row))row.formula='fuel15';else if(isFuelRow(row)&&!/^fuel surcharge/i.test(t.value)){delete row.formula;delete row.fuelPercent}}calc();persist()}if(t.tagName==='TEXTAREA')resize()});
+document.addEventListener('change',e=>{const t=e.target;if(!['qty','price'].includes(t.dataset?.r)||t.disabled||t.readOnly)return;const row=current.rows[Number(t.dataset.i)];if(!row)return;row[t.dataset.r]=t.value;calc();persist()});
+async function deleteLine(index){if(!Number.isInteger(index)||index<0||index>=current.rows.length)return;const invoiceId=current.id,row=current.rows[index];const hasData=['qty','description','price','unit'].some(k=>String(row[k]??'').trim()!=='');if(hasData&&!(await window.SteelRockQuestion('Delete line '+(index+1)+' and its contents?',{ok:'Delete line'})))return;if(current.id!==invoiceId||current.rows[index]!==row){toast('Invoice changed. Select the line again.');return}current.rows.splice(index,1);renderRows();persist();toast('Line '+(index+1)+' deleted')}
+document.addEventListener('click',async e=>{const rm=e.target.closest('[data-remove]');if(rm){deleteLine(Number(rm.dataset.remove));return}const op=e.target.closest('[data-open]');if(op){const id=op.dataset.open;if(selectingLocalTicket){if(!localDeletionBusy&&db.invoices.some(i=>i.id===id&&canSelectLocalTicket(i))){if(selectedLocalTicketIds.has(id))selectedLocalTicketIds.delete(id);else selectedLocalTicketIds.add(id);savedList()}return}if(window.SteelRockOpenLocal){await window.SteelRockOpenLocal(id);return}}});
+$('#add').onclick=()=>{current.rows.push(blankRow());renderRows();persist()};
+$('#remove-last').onclick=()=>{if(current.rows.length)deleteLine(current.rows.length-1);else toast('No lines left to delete')};
+$('#add-fuel').onclick=()=>{if(current.rows.some(isFuelRow)){toast('The automatic fuel line is already present');return}if(current.rows.length===0)current.rows.push(blankRow());current.rows.splice(1,0,{...blankRow(),qty:'1',description:'Fuel surcharge @ '+preferences.fuelPercent+'% × first line',formula:'fuelPct',fuelPercent:preferences.fuelPercent});renderRows();persist();toast('Automatic fuel line added at '+preferences.fuelPercent+'%')};
+$('#add-hotel').onclick=()=>{const hotel=preferences.hotelNightlyRate,sub=bounded(db.business.subRate,0,100000,50);current.rows.push({...blankRow(),qty:'1',description:'Hotel @ '+money(hotel)+'; Sub @ '+money(sub),price:(hotel+sub).toFixed(2),unit:'night'});renderRows();persist();toast('Hotel and subsistence added at '+money(hotel+sub)+' per night')};
+$('#note').onclick=()=>{current.rows.push(blankRow());renderRows();$('[data-r="description"]').at(-1).focus();persist()};
+$('#save').onclick=()=>{if(!String(current.employeeName||'').trim()){toast('Enter the employee name before saving.');$('#employee-name').focus();return}current.employeeName=current.employeeName.trim();if(!current.number.trim()){toast('Add an invoice number before saving.');$('[data-f="number"]').focus();return}if(db.invoices.some(i=>i.id!==current.id&&i.number===current.number)){toast('That invoice number already exists. Choose a unique number.');return}current.localSavedAt=new Date().toISOString();const i=db.invoices.findIndex(i=>i.id===current.id);if(i>=0)db.invoices[i]=structuredClone(current);else db.invoices.unshift(structuredClone(current));persist();savedList();toast('Invoice saved on this device')};
+$('#new').onclick=()=>{current=fresh();render();persist()};
+$('#duplicate').onclick=()=>{current=structuredClone(current);current.id=uid();current.number=String(Math.max(Number(current.number)||3958,Number(nextNumber())-1)+1).padStart(5,'0');render();persist();toast('Copy created with a new invoice number.')};$('#delete').onclick=()=>{if(!confirm('Delete this invoice and its draft? This cannot be undone.'))return;db.invoices=db.invoices.filter(i=>i.id!==current.id);current=fresh();render();persist()};
+function checkOnePage(){
+  const numberOfRows=current.rows.length;
+  const longText=current.rows.filter(r=>String(r.description||'').length>145).length;
+  if(numberOfRows>24||longText>0)return confirm('This invoice has '+numberOfRows+' lines'+(longText?' and very long descriptions':'')+'. To keep all details on one printed page, shorten descriptions or delete extra lines first. Print anyway?');
+  return true;
+}
+$('#print').onclick=()=>{resize();document.title='Invoice-'+(current.number||'draft');window.print()};let beforeBlank=null;$('#blank').onclick=()=>{beforeBlank=current;current=fresh();current.business={...beforeBlank.business};current.number='';current.gst=bounded(current.business?.gstRate,0,100,5);current.pst=0;render();$$('.totals strong,.totals div>span:last-child:not(:first-child)').forEach(e=>{if(!e.querySelector('input'))e.textContent=''});window.addEventListener('afterprint',()=>{if(beforeBlank){current=beforeBlank;beforeBlank=null;render()}},{once:true});window.print()};
+$('#settings').onclick=()=>{if(window.SteelRockCloud?.profile?.role==='employer')location.href='./admin/';else toast('Company details are managed by your administrator.')};$('#cancel').onclick=()=>$('#business').close();$('#businessform').onsubmit=e=>e.preventDefault();
+$('#backup').onclick=()=>{db.draft=current;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download='Steel-Rock-Invoices-Backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};$('#restore').onclick=()=>$('#file').click();
+function validInvoice(i){return i&&typeof i.id==='string'&&i.business&&typeof i.business==='object'&&typeof i.number==='string'&&Array.isArray(i.rows)&&i.rows.every(r=>r&&['qty','description','price','unit'].every(k=>['string','number'].includes(typeof r[k])))&&['gst','pst'].every(k=>Number.isFinite(Number(i[k]))&&Number(i[k])>=0&&Number(i[k])<=100)}
+$('#file').onchange=async e=>{toast('Backup imports require administrator-assisted validation in this edition.');e.target.value='';return;const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.business||!Array.isArray(d.invoices)||!d.invoices.every(validInvoice)||(d.draft&&!validInvoice(d.draft)))throw Error();if(!confirm('Replace this device’s invoices with this backup? Export the current data first if you need to keep it.'))return;db=d;current=db.draft||fresh();render();persist();toast('Backup restored')}catch(e){toast('Invalid backup. Choose a Field Invoice JSON backup.')}finally{$('#file').value=''}};render();
+
+function isOwnTicketSource(inv,ownerId,ownerName){
+ if(!inv||!ownerId)return false;
+ if(inv.pendingEditorId&&inv.pendingEditorId!==ownerId)return false;
+ if(inv.cloudId)return inv.cloudOwnerId===ownerId;
+ if(inv.autoSaveOwnerId)return inv.autoSaveOwnerId===ownerId;
+ const name=String(ownerName||'').trim().toLowerCase();
+ return Boolean(name&&String(inv.employeeName||'').trim().toLowerCase()===name);
+}
+function hasTicketDescription(inv){
+ return Array.isArray(inv?.rows)&&inv.rows.some(r=>r&&!isFuelRow(r)&&String(r.description??'').trim());
+}
+function hasTicketCarryForward(inv){
+ return Boolean(inv&&(['customer','address','contact','location','po','terms'].some(k=>String(inv[k]??'').trim())||inv.rows?.some(r=>r&&!isFuelRow(r)&&['description','price','unit','qty'].some(k=>String(r[k]??'').trim()))));
+}
+function latestDescriptionSource(sharedRows,ownerId,ownerName,includePending=false,carryForward=false){
+ const candidates=new Map();
+ const add=(inv,stamp,prefer=false)=>{
+   if(!(carryForward?hasTicketCarryForward(inv):hasTicketDescription(inv))||!isOwnTicketSource(inv,ownerId,ownerName))return;
+   const key=inv.cloudId||inv.id;
+   const time=Date.parse(stamp||inv.date||'')||0;
+   const previous=candidates.get(key);
+   if(!previous||prefer||(!previous.prefer&&time>=previous.time))candidates.set(key,{inv,time,prefer});
+ };
+ for(const row of sharedRows||[]){
+   if(row.created_by!==ownerId)continue;
+   add(window.SteelRockCloud.normalize(row),row.updated_at||row.created_at);
+ }
+ for(const inv of db.invoices){
+   if(!isOwnTicketSource(inv,ownerId,ownerName)||(!includePending&&inv.cloudSyncPending))continue;
+   if(inv.cloudId&&candidates.has(inv.cloudId)&&!inv.cloudSyncPending)continue;
+   add(inv,inv.localSavedAt||inv.cloudSyncedAt||inv.date,Boolean(inv.cloudSyncPending));
+ }
+ return [...candidates.values()].sort((a,b)=>b.time-a.time||Number(b.inv.number||0)-Number(a.inv.number||0))[0]?.inv||null;
+}
+function selectNextTicketSource(openTicket,sharedRows,ownerId,ownerName){
+ // Next Invoice continues the ticket the employee is actually working on.
+ // A background upload or a more recently edited older invoice must not replace it.
+ if(isOwnTicketSource(openTicket,ownerId,ownerName)&&hasTicketCarryForward(openTicket))return openTicket;
+ return latestDescriptionSource(sharedRows,ownerId,ownerName,true,true);
+}
+function localTicketDate(now=new Date()){
+ return String(now.getFullYear()).padStart(4,'0')+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+}
+function buildPreviousTicketDraft(source,sharedRows,employeeName){
+ const draft=fresh();
+ draft.date=localTicketDate();
+ draft.number=nextNumber(source,sharedRows);
+ draft.manualTicketNumber=true;
+ draft.autoTicketNumber=true;
+ draft.employeeName=employeeName;
+ draft.soldBy=String(source.soldBy||source.invoiceDisplayName||employeeName);
+ if(source.invoiceDisplayName)draft.invoiceDisplayName=String(source.invoiceDisplayName);
+ draft.autoSaveOwnerId=window.SteelRockCloud?.user?.id;
+ // Reuse job and customer details, not the previous ticket identity, old date or quantities.
+ draft.business={...db.business};draft.gst=bounded(db.business.gstRate,0,100,5);
+ for(const field of ['customer','address','contact','location','po','terms','fob','via'])draft[field]=String(source[field]??'');
+ draft.rows=Array.from({length:Math.max(18,source.rows.length)},(_,i)=>{
+   const old=source.rows[i],row=blankRow();
+   if(!old)return row;
+   row.description=String(old.description??'');
+   row.price=String(old.price??'');row.unit=String(old.unit??'');
+   if(isFuelRow(old)){
+     row.formula='fuelPct';row.fuelPercent=fuelRate(old);row.qty='1';
+   }else if(combinedHotelRate(row.description)!==null||/^\s*hotel\b(?:\s*(?:@|accommodation|room|night|$))/i.test(row.description)||(/\bhotel\b/i.test(row.description)&&/^nights?$/i.test(row.unit.trim()))){
+     row.qty='1';
+   }
+   return row;
+ });
+ return draft;
+}
+let creatingPrevious=false;
+async function newFromPreviousTicket(){
+ if(creatingPrevious)return;
+ const cloud=window.SteelRockCloud;
+ if(!cloud?.profile?.active){toast('Sign in before creating the next invoice.');return}
+ creatingPrevious=true;
+ const buttons=[$('#newPrevious'),$('#floatingNextInvoice')].filter(Boolean);
+ const labels=buttons.map(b=>b.textContent);
+ buttons.forEach(b=>{b.disabled=true;b.textContent='Creating ticket…'});
+ const account=cloud.user?.id,employeeName=cloud.profile.display_name;
+ const stillCurrent=()=>cloud.profile?.active&&cloud.user?.id===account;
+ try{
+   const auto=window.SteelRockAutoSave;
+   // A tap saves the previous ticket locally first. Its network upload can
+   // finish separately; iOS WebViews need no window.confirm() support.
+   if(auto?.retainForNext){if(!auto.retainForNext())return}
+   else if(auto&&!(await auto.leave()))return;
+   if(!stillCurrent())return;
+   const before=structuredClone(current),beforeId=current.id;
+   let shared=auto?.cachedRows?.()||[];
+   let source=selectNextTicketSource(before,shared,account,employeeName);
+   if(!source&&navigator.onLine!==false){
+     // Only consult the server if we have no usable local or cached source.
+     let timeout;
+     try{
+       const loaded=await Promise.race([cloud.listInvoices(),new Promise(resolve=>{timeout=setTimeout(()=>resolve(null),2500)})]);
+       if(Array.isArray(loaded))shared=loaded;
+     }catch(error){console.warn('Using local ticket history',error)}
+     finally{clearTimeout(timeout)}
+     if(!stillCurrent()||current.id!==beforeId){toast('Current ticket changed. Tap Next Invoice again.');return}
+     source=selectNextTicketSource(current,shared,account,employeeName);
+   }
+   const hasSource=Boolean(source);
+   if(!source){
+     // First-time test accounts may have no previous job. Never copy another
+     // employee's details, and don't upload the empty preceding ticket.
+     source=fresh();source.number='';source.employeeName=employeeName;source.autoSaveOwnerId=account;
+   }
+   const previous=current;
+   const next=buildPreviousTicketDraft(source,shared,employeeName);
+   current=next;
+   if(persist()===false){current=previous;render();toast('Could not retain the next ticket on this device. Your previous ticket is still open.');return}
+   window.SteelRockUI?.workspace();render();persist();
+   auto?.uploadRetained?.();
+   toast(hasSource?'New ticket '+current.number+' copied from '+source.number+'. Enter new work quantities.':'New ticket '+current.number+' opened. No previous job details were available to copy.');
+ }catch(error){toast('Could not create invoice: '+error.message)}
+ finally{creatingPrevious=false;buttons.forEach((b,i)=>{b.disabled=false;b.textContent=labels[i]})}
+}
+$('#newPrevious').onclick=newFromPreviousTicket;
+$('#floatingNextInvoice').onclick=newFromPreviousTicket;
+function applyCopiedDescription(source){
+ current.descriptionBeforeCopy=current.rows.map(r=>r.description);
+ current.descriptionBeforeCopyCount=current.rows.length;
+ while(current.rows.length<source.rows.length)current.rows.push(blankRow());
+ source.rows.forEach((sourceRow,i)=>{
+   const target=current.rows[i];
+   if(isFuelRow(target))return;
+   target.description=String(sourceRow?.description??'');
+ });
+ render();persist();toast('Descriptions copied from invoice '+source.number+'. Save invoice to keep changes.');
+}
+$('#copy-description').onclick=async()=>{
+ const button=$('#copy-description');if(button.disabled)return;
+ button.disabled=true;
+ try{
+   const cloud=window.SteelRockCloud;
+   const ownerId=current.cloudOwnerId||cloud?.user?.id;
+   const ownerName=current.cloudOwnerId?current.employeeName:(cloud?.profile?.display_name||current.employeeName);
+   let sharedRows=[];
+   if(cloud?.profile)sharedRows=await cloud.listInvoices();
+   const source=latestDescriptionSource(sharedRows,ownerId,ownerName);
+   if(!source){toast('No saved invoice with a job description found.');return}
+   if(current.rows.some(r=>r.description&&!isFuelRow(r))&&!(await window.SteelRockQuestion('Copy descriptions from latest saved invoice '+source.number+'? Your quantities and prices will stay unchanged.',{ok:'Copy descriptions'})))return;
+   applyCopiedDescription(source);
+ }catch(error){toast('Could not load latest saved description: '+error.message)}
+ finally{button.disabled=false;window.steelRockTeamReadOnly?.()}
+};
+$('#undo-description').onclick=()=>{
+ if(!current.descriptionBeforeCopy)return;
+ const old=current.descriptionBeforeCopy;
+ current.rows.forEach((r,i)=>{if(!isFuelRow(r))r.description=old[i]||''});
+ delete current.descriptionBeforeCopy;delete current.descriptionBeforeCopyCount;
+ render();persist();toast('Previous descriptions restored');
+};
+if(!db.descriptionImport03535)db.descriptionImport03535=true;render();
+
+if(!db.fuel15Migration){current.rows.forEach((r,i)=>{if(i>0&&/fuel.*15\s*%/i.test(r.description))r.formula='fuel15'});db.fuel15Migration=true;render();persist()}
+
+// Saved job templates are scoped to the signed-in employee and this browser.
+// Never copy the customer's details, invoice number, date or cloud record ID.
+(function(){
+ const get=id=>document.getElementById(id);
+ const owner=()=>window.SteelRockCloud?.user?.id||null;
+ const storageKey=()=>owner()?window.FieldProConfig.prefix+'templates:'+owner():null;
+ const safeText=(value,max=500)=>String(value??'').slice(0,max);
+ function cleanedRows(rows){
+   return (Array.isArray(rows)?rows:[]).slice(0,24).map(r=>{
+     const row={qty:safeText(r.qty,30),description:safeText(r.description,1000),price:safeText(r.price,30),unit:safeText(r.unit,50)};
+     if(r.formula==='fuel15')row.formula='fuel15';
+     else if(r.formula==='fuelPct'){row.formula='fuelPct';row.fuelPercent=bounded(r.fuelPercent,0,100,15)}
+     return row;
+   });
+ }
+ function read(){
+   const key=storageKey();if(!key)return [];
+   try{
+     const list=JSON.parse(localStorage.getItem(key)||'[]');
+     if(!Array.isArray(list))return [];
+     return list.filter(t=>t&&typeof t.id==='string'&&typeof t.name==='string'&&t.name.length<=60&&Array.isArray(t.rows)&&t.rows.length<=24).slice(0,30);
+   }catch(error){console.warn('Could not read job templates',error);return []}
+ }
+ function write(list){
+   const key=storageKey();if(!key){toast('Sign in to save job templates.');return false}
+   try{localStorage.setItem(key,JSON.stringify(list));return true}
+   catch(error){toast('Could not save templates. Check browser storage.');return false}
+ }
+ function refresh(){
+   const select=get('templateChoice'),previous=select.value,templates=read();select.replaceChildren();
+   const empty=document.createElement('option');empty.value='';empty.textContent='Select a saved job template';select.append(empty);
+   for(const t of templates){
+     const option=document.createElement('option');option.value=t.id;option.textContent=t.name;select.append(option);
+   }
+   if(templates.some(t=>t.id===previous))select.value=previous;
+   get('templateCount').textContent=templates.length+' saved template'+(templates.length===1?'':'s')+' for this employee on this device.';
+   get('templateApply').disabled=!owner()||!templates.length;
+   get('templateDelete').disabled=!owner()||!templates.length;
+   get('templateSave').disabled=!owner();
+ }
+ get('templateSave').onclick=async()=>{
+   if(!owner()){toast('Sign in to save a job template.');return}
+   if(current.cloudOwnerId&&current.cloudOwnerId!==owner()){toast('Only your own invoices can be saved as job templates.');return}
+   if(!Array.isArray(current.rows)||!current.rows.some(row=>row.description?.trim())){toast('Add a job description before saving a template.');return}
+   const raw=await window.SteelRockQuestion('Name this reusable job template (e.g. Boiler service).',{title:'Save job template',input:true,value:'Field service',ok:'Save template'});
+   if(raw===null)return;
+   const name=raw.trim().slice(0,60);if(!name){toast('Enter a template name.');return}
+   const list=read(),existing=list.find(t=>t.name.toLocaleLowerCase()===name.toLocaleLowerCase());
+   if(existing&&!(await window.SteelRockQuestion('Replace your existing template named '+existing.name+'?',{ok:'Replace template'})))return;
+   if(!existing&&list.length>=30){toast('Maximum 30 saved templates per employee.');return}
+   const payload={id:existing?.id||uid(),name,rows:cleanedRows(current.rows),
+     notes:safeText(current.notes,2000),terms:safeText(current.terms,100),via:safeText(current.via,100),fob:safeText(current.fob,100),savedAt:new Date().toISOString()};
+   const out=existing?list.map(t=>t.id===existing.id?payload:t):[...list,payload];
+   if(!write(out))return;refresh();get('templateChoice').value=payload.id;toast('Job template saved');
+ };
+ get('templateApply').onclick=async()=>{
+   const selected=read().find(t=>t.id===get('templateChoice').value);
+   if(!selected){toast('Select a saved job template first.');return}
+   if(!(await window.SteelRockQuestion('Start a new invoice using '+selected.name+'? Your current invoice is saved automatically.')))return;
+   if(window.SteelRockAutoSave&&!(await window.SteelRockAutoSave.leave()))return;
+   current=fresh();
+   current.rows=cleanedRows(selected.rows);
+   if(!current.rows.length)current.rows=[blankRow()];
+   current.notes=safeText(selected.notes,2000);current.terms=safeText(selected.terms,100);
+   current.via=safeText(selected.via,100);current.fob=safeText(selected.fob,100);
+   render();persist();window.SteelRockUI?.workspace();toast('New invoice created from '+selected.name);
+ };
+ get('templateDelete').onclick=async()=>{
+   const selected=read().find(t=>t.id===get('templateChoice').value);
+   if(!selected)return;
+   if(!(await window.SteelRockQuestion('Delete your job template '+selected.name+'? This does not delete invoices.',{ok:'Delete template'})))return;
+   if(!write(read().filter(t=>t.id!==selected.id)))return;refresh();toast('Template deleted');
+ };
+ window.SteelRockTemplates={refresh};
+ refresh();
+})();
+</script><script>
+if (window.InvoiceAndroid) {
+  window.print=()=>InvoiceAndroid.printInvoice();
+  document.querySelector('#backup').onclick=()=>{db.draft=current;InvoiceAndroid.saveBackup(JSON.stringify(db,null,2));};
+}
+if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script><script>
+(function(){
+ const q=id=>document.getElementById(id),form=q('teamLogin'),slot=q('loginAuthSlot');if(form&&slot)slot.append(form);
+ const body=document.body;
+ function closeMenu(){body.classList.remove('menu-open');q('menuToggle')?.setAttribute('aria-expanded','false');if(selectingLocalTicket){selectingLocalTicket=false;selectedLocalTicketIds.clear();savedList()}window.SteelRockCancelSelection?.()}
+ function openMenu(){if(!body.classList.contains('logged-in'))return;body.classList.add('menu-open');q('menuToggle')?.setAttribute('aria-expanded','true');window.steelRockTeamReadOnly?.();if(body.classList.contains('view-editor'))Promise.resolve().then(()=>window.SteelRockAutoSave?.leave()).catch(error=>console.warn('Could not sync current invoice while opening menu',error))}
+ function workspace(){body.classList.remove('view-home');body.classList.add('view-editor');closeMenu();window.scrollTo(0,0);const main=document.querySelector('main');if(main){main.scrollLeft=0;main.scrollTop=0}requestAnimationFrame(()=>resize())}
+ function home(){body.classList.add('view-home');body.classList.remove('view-editor');closeMenu();window.scrollTo(0,0);window.SteelRockDashboard?.refreshOnline?.()}
+ function folder(id){openMenu();q('menuFolders').open=true;const b=[...document.querySelectorAll('#teamEmployeeBubbles button')].find(el=>el.dataset.employeeId===String(id));if(b)b.click();q('teamEmployeeBubbles')?.scrollIntoView({block:'nearest'})}
+ q('menuToggle').onclick=()=>body.classList.contains('menu-open')?closeMenu():openMenu();
+ q('menuClose').onclick=closeMenu;q('menuBackdrop').onclick=closeMenu;
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
+ q('menuHome').onclick=async()=>{if(!window.SteelRockAutoSave||await window.SteelRockAutoSave.leave())home()};
+ q('homeMine').onclick=()=>folder(window.SteelRockCloud?.user?.id);
+ q('menuMine').onclick=()=>folder(window.SteelRockCloud?.user?.id);
+ q('homeEmployees').onclick=()=>folder('all');
+ q('homeNew').onclick=()=>{workspace();render();};
+ q('homeBlank').onclick=()=>q('new').click();
+ q('homeTemplates').onclick=()=>{openMenu();q('menuTemplates').open=true;q('templateChoice')?.focus()};
+ q('dockNew').onclick=()=>q('homeNew').click();
+ q('dockMine').onclick=()=>q('homeMine').click();
+ q('dockMenu').onclick=openMenu;
+ q('dockPreview').onclick=()=>q('preview-invoice').click();
+ q('dockSave').onclick=()=>q('save').click();
+ q('dockShareImage').onclick=()=>q('share-image').click();
+ q('dockEditorMenu').onclick=()=>window.SteelRockShowDialog(q('printMenu'));
+ q('printCurrent').onclick=()=>{q('printMenu').close();q('print').click()};
+ q('printSavePDF').onclick=()=>{q('printMenu').close();q('save-pdf').click()};
+ q('printSaveImage').onclick=()=>{q('printMenu').close();q('save-image').click()};
+ q('printBlank').onclick=()=>{q('printMenu').close();q('blank').click()};
+ q('closePrintMenu').onclick=()=>q('printMenu').close();
+ q('menuDuplicate').onclick=()=>{closeMenu();q('duplicate').click()};
+ q('menuDelete').onclick=()=>{if(q('delete').disabled){toast('This invoice cannot be deleted by this account.');return}closeMenu();q('delete').click()};
+ q('new').addEventListener('click',workspace);
+ for(const id of ['homeTimesheet','administratorLink'])q(id).addEventListener('click',async e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();const href=q(id).href;if(!window.SteelRockAutoSave||await window.SteelRockAutoSave.leave())location.href=href;});
+ window.SteelRockUI={setAuthenticated(active,name){
+   body.classList.remove('auth-pending');body.classList.toggle('logged-in',Boolean(active));q('administratorLink').hidden=!(active&&window.SteelRockCloud?.profile?.role==='employer');q('homeEmployees').hidden=q('administratorLink').hidden;document.querySelector('.dashboard-revenue').hidden=q('administratorLink').hidden;
+   if(!active){window.SteelRockPreferences?.syncEmployee(null);window.SteelRockTemplates?.refresh(null);q('menuInvoiceCount').textContent='Sign in to see invoices';for(const id of ['myInvoiceTotal','mySharedTotal','myMonthTotal','myInvoicedTotal','myMonthInvoiced'])q(id).textContent='—';q('dashboardStatus').textContent='Sign in to see your saved invoice counts.';home();return}
+   window.SteelRockPreferences?.syncEmployee(window.SteelRockCloud?.user?.id);
+   window.SteelRockTemplates?.refresh(window.SteelRockCloud?.user?.id);
+   const label=String(name||'Employee');
+   q('signedInName').textContent=label;q('drawerIdentity').textContent=label;q('welcomeTitle').textContent='Welcome, '+label;q('menuInvoiceCount').textContent='Loading invoice count…';
+ },closeMenu,workspace,home};
+})();
+</script><script src="cloud-auth.js?v=1"></script><script src="team-invoices.js?v=1"></script><script src="invoice-export.js?v=1"></script></body></html>
