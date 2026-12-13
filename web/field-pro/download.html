@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Download Field Invoice Pro</title><link rel="icon" href="icon.svg"><link rel="stylesheet" href="setup.css"></head><body><header><img src="icon.svg" alt=""><b>Field Invoice Pro</b><a href="./">Open app</a></header><main><h1>Standalone deployment package</h1><section class="card"><h2>Download your own copy</h2><p>The ZIP contains only the separate commercial app and database installer. It does not include the Steel Rock app, its employee accounts, company data or credentials.</p><button class="primary" id="prepare">Prepare ZIP package</button><a id="save" class="btn primary" hidden download="Field-Invoice-Pro-v1-beta.zip">Download ZIP</a><p id="status" role="status"></p><p class="muted">Extract the ZIP and serve its files over HTTPS from a dedicated domain or subdomain. Follow README.md and the first-run setup wizard.</p></section><a href="README.md">Deployment and security guide</a></main><script>
+const files=['index.html','setup.html','setup.css','setup.js','cloud-config.js','cloud-auth.js','team-invoices.js','invoice-export.js','schema.sql','icon.svg','manifest.webmanifest','sw.js','admin/index.html','admin/admin.js','README.md'];
+const enc=new TextEncoder(),table=Array.from({length:256},(_,n)=>{for(let j=0;j<8;j++)n=(n&1)?0xedb88320^(n>>>1):n>>>1;return n>>>0});
+function crc(bytes){let c=0xffffffff;for(const b of bytes)c=table[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0}
+function header(size){const b=new Uint8Array(size),v=new DataView(b.buffer);return {b,u16:(o,n)=>v.setUint16(o,n,true),u32:(o,n)=>v.setUint32(o,n,true)}}
+function zip(entries){
+ const chunks=[],directory=[];let offset=0,dirSize=0;
+ for(const [name,data] of entries){
+  const n=enc.encode(name),sum=crc(data),l=header(30),c=header(46);
+  l.u32(0,0x04034b50);l.u16(4,20);l.u16(6,0x800);l.u16(12,33);l.u32(14,sum);l.u32(18,data.length);l.u32(22,data.length);l.u16(26,n.length);
+  c.u32(0,0x02014b50);c.u16(4,20);c.u16(6,20);c.u16(8,0x800);c.u16(14,33);c.u32(16,sum);c.u32(20,data.length);c.u32(24,data.length);c.u16(28,n.length);c.u32(42,offset);
+  chunks.push(l.b,n,data);directory.push(c.b,n);offset+=l.b.length+n.length+data.length;dirSize+=c.b.length+n.length;
+ }
+ const end=header(22);end.u32(0,0x06054b50);end.u16(8,entries.length);end.u16(10,entries.length);end.u32(12,dirSize);end.u32(16,offset);
+ return new Blob([...chunks,...directory,end.b],{type:'application/zip'});
+}
+let url='';
+document.getElementById('prepare').onclick=async()=>{
+ const button=document.getElementById('prepare'),save=document.getElementById('save'),status=document.getElementById('status');
+ button.disabled=true;save.hidden=true;status.textContent='Preparing the standalone files…';
+ try{
+  const entries=[];for(const name of files){const res=await fetch(name,{cache:'no-store'});if(!res.ok)throw Error('Could not load '+name+' (HTTP '+res.status+')');entries.push([name,new Uint8Array(await res.arrayBuffer())])}
+  const blob=zip(entries);if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob);save.href=url;save.hidden=false;status.textContent='ZIP ready: '+entries.length+' files, '+Math.ceil(blob.size/1024)+' KB. Tap Download ZIP.';
+ }catch(e){status.textContent=e.message}finally{button.disabled=false}
+};
+</script></body></html>
