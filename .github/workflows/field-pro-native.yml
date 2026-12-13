@@ -42,7 +42,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - run: sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
       - run: npm install --no-audit --no-fund
       - run: |
           npm run prepareWeb
