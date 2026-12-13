@@ -52,6 +52,9 @@
    $('teamAccount').hidden=!active;
    $('sessionRecovery').hidden=!recovering;
    if(active){
+     // Before fetching the library, correct empty automatic drafts using this account's start.
+     const blank=!current.cloudId&&(!current.manualTicketNumber||current.autoTicketNumber)&&!meaningful(current)&&!db.invoices.some(i=>i.id===current.id);
+     if(blank){current.number=nextNumber(null,teamRows);current.employeeName=cloud.profile.display_name;current.autoSaveOwnerId=account;render();persist()}
      $('teamIdentity').textContent='Signed in: '+cloud.profile.display_name;
      if(!current.cloudId&&!String(current.employeeName||'').trim()){
        current.employeeName=cloud.profile.display_name;
@@ -375,7 +378,7 @@
    }
    // Only adjust untouched, unsaved automatic drafts. Never renumber saved tickets.
    const blankFields=['customer','address','contact','location','po','terms','fob','via','notes'];
-   const untouched=!current.manualTicketNumber&&!current.cloudId&&!db.invoices.some(i=>i.id===current.id)&&
+   const untouched=(!current.manualTicketNumber||current.autoTicketNumber)&&!current.cloudId&&!db.invoices.some(i=>i.id===current.id)&&
      (!current.autoSaveOwnerId||current.autoSaveOwnerId===cloud.user?.id)&&
      blankFields.every(k=>!String(current[k]||'').trim())&&
      Array.isArray(current.rows)&&current.rows.every(r=>isFuelRow(r)||
