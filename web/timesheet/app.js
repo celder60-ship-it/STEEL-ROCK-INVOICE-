@@ -76,8 +76,80 @@ function renderPeriodFolders(){
    container.append(b);
  }
 }
+// Pay estimates are private, session-only calculations, not shared payroll records.
+let payOwner=null, payProfile=null, payRate='', payTravel=false, payOpen=false, payRequest=0;
+const cad=n=>new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(n);
+function privatePayRows(entries,profile,owner){
+ if(!profile?.active||!owner||!profile.display_name)return [];
+ const name=nameKey(profile.display_name);
+ return entries.filter(r=>valid(r)&&(r.ownerId?r.ownerId===owner:nameKey(r.employee)===name));
+}
+function payStats(rows,rate,includeTravel){
+ const s=sums(rows), paid=s.work+(includeTravel?s.travel:0);
+ return {...s,paid,gross:rate===null?null:paid*rate};
+}
+function clearPrivatePay(){
+ payOpen=false;payRate='';payTravel=false;payOwner=null;payProfile=null;
+ $('payRate').value='';$('payTravel').checked=false;$('payDetails').hidden=true;
+ for(const id of ['payPerson','payPeriodTitle','payPeriodHours','payPeriodPaid','payPeriodGross','payYearTitle','payYearHours','payYearPaid','payYearGross','payYtdHours','payYtdGross'])$(id).textContent='—';
+ $('payPeriodRows').replaceChildren();
+}
+function currentPayIdentity(){
+ const cloud=window.SteelRockCloud;
+ const p=cloud?.profile,owner=cloud?.user?.id;
+ if(!p?.active||!owner||p.user_id!==owner)return null;
+ return {p,owner};
+}
+function renderPrivatePay(){
+ if(!payOpen)return;
+ const identity=currentPayIdentity();
+ if(!identity||identity.owner!==payOwner){clearPrivatePay();$('payStatus').textContent='Sign in to your own employee account to view estimates.';return}
+ const rows=privatePayRows(db.entries,identity.p,identity.owner);
+ const rate=payRate.trim()!==''&&Number.isFinite(Number(payRate))&&Number(payRate)>=0&&Number(payRate)<=10000?Number(payRate):null;
+ const start=selectedPeriodStart(),cutoff=periodEnd(start),year=cutoff.slice(0,4);
+ const period=payStats(rows.filter(r=>inPeriod(r.date,start)),rate,payTravel);
+ const annualRows=rows.filter(r=>r.date.slice(0,4)===year);
+ const annual=payStats(annualRows,rate,payTravel);
+ const ytd=payStats(annualRows.filter(r=>r.date<=today()),rate,payTravel);
+ $('payPerson').textContent=identity.p.display_name+' · Personal estimate';
+ $('payPeriodTitle').textContent=start+' to '+cutoff;
+ $('payPeriodHours').textContent=fmt(period.work)+' h';
+ $('payPeriodPaid').textContent=fmt(period.paid)+' h';
+ $('payPeriodGross').textContent=period.gross===null?'Enter rate':cad(period.gross);
+ $('payYearTitle').textContent=year+' calendar year · recorded entries';
+ $('payYearHours').textContent=fmt(annual.work)+' h';
+ $('payYearPaid').textContent=fmt(annual.paid)+' h';
+ $('payYearGross').textContent=annual.gross===null?'Enter rate':cad(annual.gross);
+ $('payYtdHours').textContent=fmt(ytd.work)+' h';
+ $('payYtdGross').textContent=ytd.gross===null?'Enter rate':cad(ytd.gross);
+ const table=$('payPeriodRows');table.replaceChildren();
+ for(const f of foldersForYear(Number(year))){
+   const x=payStats(rows.filter(r=>inPeriod(r.date,f.start)),rate,payTravel);
+   const tr=document.createElement('tr');
+   for(const value of [f.start+' to '+f.end,fmt(x.work),fmt(x.paid),x.gross===null?'—':cad(x.gross)]){
+     const td=document.createElement('td');td.textContent=value;tr.append(td);
+   }
+   table.append(tr);
+ }
+}
+async function openPrivatePay(){
+ const request=++payRequest,cloud=window.SteelRockCloud;
+ $('payStatus').textContent='Checking your employee sign-in…';$('openPrivatePay').disabled=true;
+ try{
+   if(!cloud?.configured)throw Error('Employee sign-in is unavailable.');
+   await cloud.restore();
+   if(request!==payRequest)return;
+   const identity=currentPayIdentity();
+   if(!identity)throw Error('Sign in to the invoice app with your own employee account first.');
+   if(payOwner!==identity.owner)clearPrivatePay();
+   payOwner=identity.owner;payProfile=identity.p;payOpen=true;
+   $('payDetails').hidden=false;$('payStatus').textContent='Only your signed-in account is used. Estimates are not saved or exported.';
+   renderPrivatePay();
+ }catch(error){if(request===payRequest){clearPrivatePay();$('payStatus').textContent=error.message||'Could not verify your account.'}}
+ finally{$('openPrivatePay').disabled=false}
+}
 function showSign(){const s=db.signoffs[signKey()]||{};$('supervisor').value=s.supervisor||'';$('signed').value=s.signed||''}
-function weekRender(){const start=selectedPeriodStart(),end=periodEnd(start);const rows=selected(),s=sums(rows);$('range').textContent=start+' to '+end+' (inclusive) • '+rows.length+' entries';$('periodCutoff').textContent='Cutoff: '+end+' • '+(Math.round((Date.parse(end+'T00:00:00Z')-Date.parse(start+'T00:00:00Z'))/86400000)+1)+' calendar days';$('workTotal').textContent=fmt(s.work);$('travelTotal').textContent=fmt(s.travel);$('kmTotal').textContent=Number(s.km.toFixed(1)).toString();$('grandTotal').textContent=fmt(s.total);renderPeriodFolders();const el=$('entries');el.replaceChildren();if(!rows.length){const p=document.createElement('p');p.className='hint';p.textContent='No entries for this employee and timesheet period.';el.append(p)}
+function weekRender(){const start=selectedPeriodStart(),end=periodEnd(start);const rows=selected(),s=sums(rows);$('range').textContent=start+' to '+end+' (inclusive) • '+rows.length+' entries';$('periodCutoff').textContent='Cutoff: '+end+' • '+(Math.round((Date.parse(end+'T00:00:00Z')-Date.parse(start+'T00:00:00Z'))/86400000)+1)+' calendar days';$('workTotal').textContent=fmt(s.work);$('travelTotal').textContent=fmt(s.travel);$('kmTotal').textContent=Number(s.km.toFixed(1)).toString();$('grandTotal').textContent=fmt(s.total);renderPeriodFolders();renderPrivatePay();const el=$('entries');el.replaceChildren();if(!rows.length){const p=document.createElement('p');p.className='hint';p.textContent='No entries for this employee and timesheet period.';el.append(p)}
 for(const r of rows){const row=document.createElement('div');row.className='entry';const a=document.createElement('div'),h=document.createElement('h3'),p=document.createElement('p'),detail=document.createElement('p');h.textContent=r.date+' • '+(r.site||'No site entered');p.textContent=r.start+' – '+r.end+(mins(r.end)<mins(r.start)?' (+1 day)':'')+' • Travel '+fmt(r.travel)+' h';detail.textContent=[r.job?'Job: '+r.job:'',r.unit?'Unit: '+r.unit:'',Number(r.km)?r.km+' km':'',r.notes].filter(Boolean).join('\n');const controls=document.createElement('div');controls.className='buttons';for(const [label,fn] of [['Edit',()=>edit(r)],['Delete',()=>remove(r)]]){const b=document.createElement('button');b.textContent=label;b.type='button';if(label==='Delete')b.className='danger';b.onclick=fn;controls.append(b)}a.append(h,p,detail,controls);const hrs=document.createElement('div');hrs.className='hours';hrs.textContent=fmt(total(r))+' h';row.append(a,hrs);el.append(row)}}
 function updateEntry(){const r=fields(),w=work(r),t=total(r);$('entryWork').textContent=Number.isFinite(w)&&w>=0?fmt(w):'—';$('entryTotal').textContent=Number.isFinite(t)&&t>=0?fmt(t):'—'}
 let ticketRequest=0;
@@ -116,10 +188,16 @@ const initialPeriod=periodStart(!scheduleMigrated&&validDate(db.week)?db.week:to
 $('week').value=periodEnd(initialPeriod);$('folderYear').value=periodEnd(initialPeriod).slice(0,4);db.week=initialPeriod;if(scheduleMigrated)persist();
 $('folderYear').onchange=()=>{if(!Number.isInteger(Number($('folderYear').value))||Number($('folderYear').value)<1900||Number($('folderYear').value)>9998)$('folderYear').value=periodEnd(selectedPeriodStart()).slice(0,4);renderPeriodFolders()};
 $('backToPeriods').onclick=()=>$('periodLibrary').scrollIntoView({behavior:'smooth',block:'start'});
+$('openPrivatePay').onclick=openPrivatePay;
+$('closePrivatePay').onclick=()=>{payRequest++;clearPrivatePay();$('payStatus').textContent='Private estimates closed. Hourly rate cleared.'};
+$('payRate').oninput=()=>{payRate=$('payRate').value;renderPrivatePay()};
+$('payTravel').onchange=()=>{payTravel=$('payTravel').checked;renderPrivatePay()};
+window.SteelRockCloud?.onChange(()=>{const identity=currentPayIdentity();if(payOpen&&(!identity||identity.owner!==payOwner)){payRequest++;clearPrivatePay();$('payStatus').textContent='Employee account changed. Open your own estimates again.'}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&payOpen){payRequest++;clearPrivatePay();$('payStatus').textContent='Private estimates closed for privacy. Reopen to view.'}});
 $('employee').addEventListener('input',()=>{db.employee=$('employee').value;persist();showSign();weekRender()});
 $('week').onchange=()=>selectWeek($('week').value);$('prev').onclick=()=>selectWeek(offset(selectedPeriodStart(),-1));$('next').onclick=()=>selectWeek(offset(periodEnd(selectedPeriodStart()),1));$('today').onclick=()=>selectDatePeriod(today());
 for(const id of ids)$(id).addEventListener('input',()=>{if(id==='job'||id==='site')ticketRequest++;updateEntry();draft()});
-$('entryForm').onsubmit=e=>{e.preventDefault();const prior=db.entries.find(x=>x.id===editing);const r={...prior,...fields(),id:editing||uid(),employee:$('employee').value.trim()};r.km=r.km||'0';if(!valid(r)){$('formError').textContent='Enter an employee name and valid shift. Shift plus outside travel cannot exceed 24 hours.';return}
+$('entryForm').onsubmit=e=>{e.preventDefault();const prior=db.entries.find(x=>x.id===editing);const r={...prior,...fields(),id:editing||uid(),employee:$('employee').value.trim()};r.km=r.km||'0';const own=currentPayIdentity();if(!prior&&own&&nameKey(r.employee)===nameKey(own.p.display_name))r.ownerId=own.owner;if(!valid(r)){$('formError').textContent='Enter an employee name and valid shift. Shift plus outside travel cannot exceed 24 hours.';return}
 if(!inPeriod(r.date,selectedPeriodStart())&&!confirm('This entry belongs to the timesheet ending '+periodEnd(periodStart(r.date))+'. Save it in that separate pay period?'))return;
 const interval=x=>{const d=dateObj(x.date);d.setHours(0,0,0,0);const a=d.getTime()+mins(x.start)*60000;return [a,a+duration(x)*60000]};const [a,b]=interval(r);if(db.entries.some(x=>x.id!==r.id&&nameKey(x.employee)===nameKey(r.employee)&&(()=>{const [c,d]=interval(x);return a<d&&b>c})())){if(!confirm('This shift overlaps another saved shift. Save anyway?'))return}
 db.entries=db.entries.filter(x=>x.id!==r.id);db.entries.push(r);db.employee=r.employee;selectDatePeriod(r.date);reset();persist();weekRender();toast('Entry saved')};
