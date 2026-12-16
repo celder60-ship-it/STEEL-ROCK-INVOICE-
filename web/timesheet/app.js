@@ -1,9 +1,12 @@
 'use strict';
 const $=id=>document.getElementById(id), key='steel-rock-timesheet-v1';
 const ids=['date','job','site','start','end','travel','km','unit','notes'];
-const empty=()=>({entries:[],employee:'',signoffs:{},draft:null,paydayAnchor:''});
+const COMPANY_PAYDAY='2026-12-15', SCHEDULE_VERSION=10;
+const empty=()=>({entries:[],employee:'',signoffs:{},draft:null,paydayAnchor:COMPANY_PAYDAY,scheduleVersion:SCHEDULE_VERSION});
 let db=empty(),editing=null;
 try{const x=JSON.parse(localStorage.getItem(key));if(x&&Array.isArray(x.entries)&&x.signoffs)db=x}catch{}
+const scheduleMigrated=db.scheduleVersion!==SCHEDULE_VERSION;
+if(scheduleMigrated){db.paydayAnchor=COMPANY_PAYDAY;db.scheduleVersion=SCHEDULE_VERSION;}
 const day=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const dateObj=s=>new Date(s+'T12:00:00');
 function offset(s,n){const d=dateObj(s);d.setDate(d.getDate()+n);return day(d)}
@@ -24,7 +27,7 @@ function selected(){return db.entries.filter(r=>nameKey(r.employee)===nameKey($(
 function sums(rows){return rows.reduce((a,r)=>({work:a.work+work(r),travel:a.travel+Number(r.travel),km:a.km+Number(r.km||0),total:a.total+total(r)}),{work:0,travel:0,km:0,total:0})}
 function signKey(){return JSON.stringify(['biweekly',nameKey($('employee').value),$('week').value])}
 function showSign(){const s=db.signoffs[signKey()]||{};$('supervisor').value=s.supervisor||'';$('signed').value=s.signed||''}
-function weekRender(){const start=$('week').value;const rows=selected(),s=sums(rows);$('range').textContent=start+' to '+offset(start,13)+' • 14-day period • '+rows.length+' entries';$('periodPayday').textContent=validDate(db.paydayAnchor)?'Timesheet cutoff: '+offset(start,13)+' • Payday: '+offset(start,18)+' (5 calendar days later)':'Set a known payday to align your timesheet with the five-day cutoff.';$('workTotal').textContent=fmt(s.work);$('travelTotal').textContent=fmt(s.travel);$('kmTotal').textContent=Number(s.km.toFixed(1)).toString();$('grandTotal').textContent=fmt(s.total);$('week1Total').textContent=fmt(sums(rows.filter(r=>r.date<=offset(start,6))).total)+' h';$('week2Total').textContent=fmt(sums(rows.filter(r=>r.date>=offset(start,7))).total)+' h';const el=$('entries');el.replaceChildren();if(!rows.length){const p=document.createElement('p');p.className='hint';p.textContent='No entries for this employee and pay period.';el.append(p)}
+function weekRender(){const start=$('week').value;const rows=selected(),s=sums(rows);$('range').textContent=start+' to '+offset(start,14)+' (cutoff) • 14-day period • '+rows.length+' entries';$('periodPayday').textContent='Work dates: '+start+' through '+offset(start,13)+' • Payday: '+offset(start,19)+' (5 calendar days after cutoff)';$('workTotal').textContent=fmt(s.work);$('travelTotal').textContent=fmt(s.travel);$('kmTotal').textContent=Number(s.km.toFixed(1)).toString();$('grandTotal').textContent=fmt(s.total);$('week1Total').textContent=fmt(sums(rows.filter(r=>r.date<=offset(start,6))).total)+' h';$('week2Total').textContent=fmt(sums(rows.filter(r=>r.date>=offset(start,7))).total)+' h';const el=$('entries');el.replaceChildren();if(!rows.length){const p=document.createElement('p');p.className='hint';p.textContent='No entries for this employee and pay period.';el.append(p)}
 for(const r of rows){const row=document.createElement('div');row.className='entry';const a=document.createElement('div'),h=document.createElement('h3'),p=document.createElement('p'),detail=document.createElement('p');h.textContent=r.date+' • '+(r.site||'No site entered');p.textContent=r.start+' – '+r.end+(mins(r.end)<mins(r.start)?' (+1 day)':'')+' • Travel '+fmt(r.travel)+' h';detail.textContent=[r.job?'Job: '+r.job:'',r.unit?'Unit: '+r.unit:'',Number(r.km)?r.km+' km':'',r.notes].filter(Boolean).join('\n');const controls=document.createElement('div');controls.className='buttons';for(const [label,fn] of [['Edit',()=>edit(r)],['Delete',()=>remove(r)]]){const b=document.createElement('button');b.textContent=label;b.type='button';if(label==='Delete')b.className='danger';b.onclick=fn;controls.append(b)}a.append(h,p,detail,controls);const hrs=document.createElement('div');hrs.className='hours';hrs.textContent=fmt(total(r))+' h';row.append(a,hrs);el.append(row)}}
 function updateEntry(){const r=fields(),w=work(r),t=total(r);$('entryWork').textContent=Number.isFinite(w)&&w>=0?fmt(w):'—';$('entryTotal').textContent=Number.isFinite(t)&&t>=0?fmt(t):'—'}
 let ticketRequest=0;
@@ -54,15 +57,16 @@ function remove(r){if(!confirm('Delete the entry for '+r.date+'?'))return;db.ent
 function validDate(v){return /^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(dateObj(v))&&day(dateObj(v))===v}
 function valid(r){return r&&typeof r.id==='string'&&typeof r.employee==='string'&&r.employee.trim()&&validDate(r.date)&&Number.isFinite(duration(r))&&duration(r)>0&&work(r)>=0&&Number.isFinite(Number(r.travel))&&Number(r.travel)>=0&&total(r)<=24&&Number.isFinite(Number(r.km))&&Number(r.km)>=0&&['job','site','unit','notes'].every(k=>typeof r[k]==='string')}
 function periodFor(v,anchor){const diff=Math.round((Date.parse(v+'T00:00:00Z')-Date.parse(anchor+'T00:00:00Z'))/86400000);return offset(anchor,Math.floor(diff/14)*14)}
-// One known payday anchors every 14-day work period. The final work date
-// is payday minus five calendar days; the first work date is 13 days earlier.
-function workPeriodAnchor(payday){return offset(payday,-18)}
+// The cutoff is the exclusive boundary between consecutive 14-day work periods.
+// November 26 to December 10 cutoff; December 15 payday.
+function workPeriodAnchor(payday){return offset(payday,-19)}
 function alignedPeriod(v,payday,legacyAnchor){return periodFor(v,validDate(payday)?workPeriodAnchor(payday):legacyAnchor)}
-function normalizedWeek(v){return validDate(db.paydayAnchor)?alignedPeriod(v,db.paydayAnchor,monday(v)):monday(v)}
+function normalizedWeek(v){return alignedPeriod(v,validDate(db.paydayAnchor)?db.paydayAnchor:COMPANY_PAYDAY,monday(v))}
 function selectWeek(v){if(!validDate(v))v=today();$('week').value=normalizedWeek(v);db.week=$('week').value;persist();showSign();weekRender()}
 function selectDatePeriod(v){selectWeek(alignedPeriod(v,db.paydayAnchor,$('week').value))}
 $('employee').value=db.employee||'';$('paydayAnchor').value=validDate(db.paydayAnchor)?db.paydayAnchor:'';
-$('week').value=normalizedWeek(validDate(db.week)?db.week:today());
+$('week').value=normalizedWeek(!scheduleMigrated&&validDate(db.week)?db.week:today());
+db.week=$('week').value;if(scheduleMigrated)persist();
 $('paydayAnchor').onchange=()=>{
  const value=$('paydayAnchor').value;
  if(!validDate(value)){$('paydayAnchor').value=validDate(db.paydayAnchor)?db.paydayAnchor:'';toast('Enter a valid biweekly payday.');return}
@@ -80,7 +84,7 @@ db.entries=db.entries.filter(x=>x.id!==r.id);db.entries.push(r);db.employee=r.em
 $('clear').onclick=reset;$('cancelEdit').onclick=reset;
 for(const id of ['supervisor','signed'])$(id).oninput=()=>{db.signoffs[signKey()]={supervisor:$('supervisor').value,signed:$('signed').value};persist()};
 $('restore').onclick=()=>$('file').click();
-$('file').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;const x=JSON.parse(await f.text());if(!x||!Array.isArray(x.entries)||!x.entries.every(valid)||!x.signoffs||typeof x.signoffs!=='object'||Array.isArray(x.signoffs)||new Set(x.entries.map(r=>r.id)).size!==x.entries.length)throw Error('Invalid timesheet backup');if(!confirm('Replace all local timesheet records with this backup?'))return;db={...empty(),...x};$('employee').value=db.employee||'';$('paydayAnchor').value=validDate(db.paydayAnchor)?db.paydayAnchor:'';selectWeek(db.week||today());reset();persist();showSign();weekRender();toast('Backup imported')}catch(err){alert(err.message||'Could not import backup')}finally{e.target.value=''}};
+$('file').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;const x=JSON.parse(await f.text());if(!x||!Array.isArray(x.entries)||!x.entries.every(valid)||!x.signoffs||typeof x.signoffs!=='object'||Array.isArray(x.signoffs)||new Set(x.entries.map(r=>r.id)).size!==x.entries.length)throw Error('Invalid timesheet backup');if(!confirm('Replace all local timesheet records with this backup?'))return;db={...empty(),...x};if(x.scheduleVersion!==SCHEDULE_VERSION||!validDate(db.paydayAnchor)){db.paydayAnchor=COMPANY_PAYDAY;db.scheduleVersion=SCHEDULE_VERSION;} $('employee').value=db.employee||'';$('paydayAnchor').value=validDate(db.paydayAnchor)?db.paydayAnchor:'';selectWeek(db.week||today());reset();persist();showSign();weekRender();toast('Backup imported')}catch(err){alert(err.message||'Could not import backup')}finally{e.target.value=''}};
 if(db.draft&&ids.every(id=>typeof db.draft[id]==='string')){for(const id of ids)$(id).value=db.draft[id];editing=db.entries.some(r=>r.id===db.draft.editing)?db.draft.editing:null;if(editing){$('editorTitle').textContent='Edit daily entry';$('saveEntry').textContent='Update entry';$('cancelEdit').hidden=false}}else reset();
 updateEntry();showSign();weekRender();if(!editing&&(!$('job').value.trim()||!$('site').value.trim()))fillLatestTicket();
 if(!window.InvoiceAndroid&&location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{});
