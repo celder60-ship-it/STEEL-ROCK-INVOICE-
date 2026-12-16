@@ -674,9 +674,12 @@ function buildPreviousTicketDraft(source,sharedRows,employeeName){
  // Reuse job and customer details, not the previous ticket identity, old date or quantities.
  draft.business={...draft.business,...(source.business||{})};
  for(const field of ['customer','address','contact','location','po','terms','fob','via'])draft[field]=String(source[field]??'');
- draft.rows=Array.from({length:Math.max(18,source.rows.length)},(_,i)=>{
-   const old=source.rows[i],row=blankRow();
-   if(!old)return row;
+ // Only copy reusable content; quantities are entered again for the new ticket.
+ // Blank placeholders from the old 18-line layout must not become new rows.
+ draft.rows=(Array.isArray(source.rows)?source.rows:[])
+ .filter(old=>old&&(isFuelRow(old)||['description','price','unit'].some(key=>String(old[key]??'').trim()!=='')))
+ .map(old=>{
+   const row=blankRow();
    row.description=String(old.description??'');
    row.price=String(old.price??'');row.unit=String(old.unit??'');
    if(isFuelRow(old)){
@@ -686,6 +689,8 @@ function buildPreviousTicketDraft(source,sharedRows,employeeName){
    }
    return row;
  });
+ // An employee with no previous work items still needs one editable starting row.
+ if(!draft.rows.some(row=>!isFuelRow(row)))draft.rows.unshift(blankRow());
  return draft;
 }
 let creatingPrevious=false;
