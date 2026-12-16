@@ -77,21 +77,32 @@ function renderPeriodFolders(){
  }
 }
 // Pay estimates are private, session-only calculations, not shared payroll records.
-let payOwner=null, payProfile=null, payRate='', payTravel=false, payOpen=false, payRequest=0;
+const REGULAR_RATE=40, OVERTIME_RATE=50, DAILY_REGULAR_LIMIT=10;
+let payOwner=null, payProfile=null, payTravel=false, payOpen=false, payRequest=0;
 const cad=n=>new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(n);
 function privatePayRows(entries,profile,owner){
  if(!profile?.active||!owner||!profile.display_name)return [];
  const name=nameKey(profile.display_name);
  return entries.filter(r=>valid(r)&&(r.ownerId?r.ownerId===owner:nameKey(r.employee)===name));
 }
-function payStats(rows,rate,includeTravel){
- const s=sums(rows), paid=s.work+(includeTravel?s.travel:0);
- return {...s,paid,gross:rate===null?null:paid*rate};
+function payStats(rows,includeTravel){
+ const s=sums(rows), days=new Map();
+ for(const r of rows){
+   const minutes=duration(r)+(includeTravel?Number(r.travel)*60:0);
+   days.set(r.date,(days.get(r.date)||0)+minutes);
+ }
+ let regularMinutes=0,overtimeMinutes=0;
+ for(const minutes of days.values()){
+   regularMinutes+=Math.min(DAILY_REGULAR_LIMIT*60,minutes);
+   overtimeMinutes+=Math.max(0,minutes-DAILY_REGULAR_LIMIT*60);
+ }
+ const regular=regularMinutes/60,overtime=overtimeMinutes/60,paid=regular+overtime;
+ return {...s,regular,overtime,paid,gross:regular*REGULAR_RATE+overtime*OVERTIME_RATE};
 }
 function clearPrivatePay(){
- payOpen=false;payRate='';payTravel=false;payOwner=null;payProfile=null;
- $('payRate').value='';$('payTravel').checked=false;$('payDetails').hidden=true;
- for(const id of ['payPerson','payPeriodTitle','payPeriodHours','payPeriodPaid','payPeriodGross','payYearTitle','payYearHours','payYearPaid','payYearGross','payYtdHours','payYtdGross'])$(id).textContent='—';
+ payOpen=false;payTravel=false;payOwner=null;payProfile=null;
+ $('payTravel').checked=false;$('payDetails').hidden=true;
+ for(const id of ['payPerson','payPeriodTitle','payPeriodHours','payPeriodRegular','payPeriodOvertime','payPeriodGross','payYearTitle','payYearHours','payYearRegular','payYearOvertime','payYearGross','payYtdHours','payYtdGross'])$(id).textContent='—';
  $('payPeriodRows').replaceChildren();
 }
 function currentPayIdentity(){
@@ -105,28 +116,29 @@ function renderPrivatePay(){
  const identity=currentPayIdentity();
  if(!identity||identity.owner!==payOwner){clearPrivatePay();$('payStatus').textContent='Sign in to your own employee account to view estimates.';return}
  const rows=privatePayRows(db.entries,identity.p,identity.owner);
- const rate=payRate.trim()!==''&&Number.isFinite(Number(payRate))&&Number(payRate)>=0&&Number(payRate)<=10000?Number(payRate):null;
  const start=selectedPeriodStart(),cutoff=periodEnd(start),year=cutoff.slice(0,4);
- const period=payStats(rows.filter(r=>inPeriod(r.date,start)),rate,payTravel);
+ const period=payStats(rows.filter(r=>inPeriod(r.date,start)),payTravel);
  const annualRows=rows.filter(r=>r.date.slice(0,4)===year);
- const annual=payStats(annualRows,rate,payTravel);
- const ytd=payStats(annualRows.filter(r=>r.date<=today()),rate,payTravel);
+ const annual=payStats(annualRows,payTravel);
+ const ytd=payStats(annualRows.filter(r=>r.date<=today()),payTravel);
  $('payPerson').textContent=identity.p.display_name+' · Personal estimate';
  $('payPeriodTitle').textContent=start+' to '+cutoff;
  $('payPeriodHours').textContent=fmt(period.work)+' h';
- $('payPeriodPaid').textContent=fmt(period.paid)+' h';
- $('payPeriodGross').textContent=period.gross===null?'Enter rate':cad(period.gross);
+ $('payPeriodRegular').textContent=fmt(period.regular)+' h';
+ $('payPeriodOvertime').textContent=fmt(period.overtime)+' h';
+ $('payPeriodGross').textContent=cad(period.gross);
  $('payYearTitle').textContent=year+' calendar year · recorded entries';
  $('payYearHours').textContent=fmt(annual.work)+' h';
- $('payYearPaid').textContent=fmt(annual.paid)+' h';
- $('payYearGross').textContent=annual.gross===null?'Enter rate':cad(annual.gross);
+ $('payYearRegular').textContent=fmt(annual.regular)+' h';
+ $('payYearOvertime').textContent=fmt(annual.overtime)+' h';
+ $('payYearGross').textContent=cad(annual.gross);
  $('payYtdHours').textContent=fmt(ytd.work)+' h';
- $('payYtdGross').textContent=ytd.gross===null?'Enter rate':cad(ytd.gross);
+ $('payYtdGross').textContent=cad(ytd.gross);
  const table=$('payPeriodRows');table.replaceChildren();
  for(const f of foldersForYear(Number(year))){
-   const x=payStats(rows.filter(r=>inPeriod(r.date,f.start)),rate,payTravel);
+   const x=payStats(rows.filter(r=>inPeriod(r.date,f.start)),payTravel);
    const tr=document.createElement('tr');
-   for(const value of [f.start+' to '+f.end,fmt(x.work),fmt(x.paid),x.gross===null?'—':cad(x.gross)]){
+   for(const value of [f.start+' to '+f.end,fmt(x.work),fmt(x.regular),fmt(x.overtime),cad(x.gross)]){
      const td=document.createElement('td');td.textContent=value;tr.append(td);
    }
    table.append(tr);
@@ -189,8 +201,7 @@ $('week').value=periodEnd(initialPeriod);$('folderYear').value=periodEnd(initial
 $('folderYear').onchange=()=>{if(!Number.isInteger(Number($('folderYear').value))||Number($('folderYear').value)<1900||Number($('folderYear').value)>9998)$('folderYear').value=periodEnd(selectedPeriodStart()).slice(0,4);renderPeriodFolders()};
 $('backToPeriods').onclick=()=>$('periodLibrary').scrollIntoView({behavior:'smooth',block:'start'});
 $('openPrivatePay').onclick=openPrivatePay;
-$('closePrivatePay').onclick=()=>{payRequest++;clearPrivatePay();$('payStatus').textContent='Private estimates closed. Hourly rate cleared.'};
-$('payRate').oninput=()=>{payRate=$('payRate').value;renderPrivatePay()};
+$('closePrivatePay').onclick=()=>{payRequest++;clearPrivatePay();$('payStatus').textContent='Private estimates closed.'};
 $('payTravel').onchange=()=>{payTravel=$('payTravel').checked;renderPrivatePay()};
 window.SteelRockCloud?.onChange(()=>{const identity=currentPayIdentity();if(payOpen&&(!identity||identity.owner!==payOwner)){payRequest++;clearPrivatePay();$('payStatus').textContent='Employee account changed. Open your own estimates again.'}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&payOpen){payRequest++;clearPrivatePay();$('payStatus').textContent='Private estimates closed for privacy. Reopen to view.'}});
