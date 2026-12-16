@@ -31,7 +31,7 @@ async function pdf(pages){
 function b64(b){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=reject;r.readAsDataURL(b)})}
 async function save(b,name){const cap=window.Capacitor;if(window.InvoiceAndroid?.saveInvoiceFile){window.InvoiceAndroid.saveInvoiceFile(await b64(b),name,b.type);return}if(cap?.getPlatform?.()==='ios'&&cap.nativePromise){const f=await cap.nativePromise('Filesystem','writeFile',{path:name,data:await b64(b),directory:'CACHE'});await cap.nativePromise('Share','share',{title:name,files:[f.uri]});return}const a=document.createElement('a'),url=URL.createObjectURL(b);a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);toast('Export prepared: '+name)}
 let busy=false;async function run(task){if(busy)return;busy=true;for(const id of ['preview','pdf','png','csv','backup'])$(id).disabled=true;try{await task()}catch(e){alert(e.message||'Could not export file')}finally{busy=false;for(const id of ['preview','pdf','png','csv','backup'])$(id).disabled=false}}
-const filename=()=> 'Timesheet-'+($('employee').value.trim().replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,40)||'Employee')+'-'+$('week').value;
+const filename=()=> 'Timesheet-'+($('employee').value.trim().replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,40)||'Employee')+'-'+selectedPeriodStart()+'-to-'+periodEnd(selectedPeriodStart());
 $('preview').onclick=()=>run(async()=>{const pages=await render();$('previewPages').replaceChildren(...pages);$('previewDialog').showModal()});
 $('closePreview').onclick=()=>$('previewDialog').close();
 $('pdf').onclick=()=>run(async()=>save(await pdf(await render()),filename()+'.pdf'));
