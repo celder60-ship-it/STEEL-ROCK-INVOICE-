@@ -39,8 +39,45 @@ function draft(){db.draft={...fields(),editing};persist()}
 function selected(){return db.entries.filter(r=>nameKey(r.employee)===nameKey($('employee').value)&&inPeriod(r.date,selectedPeriodStart())).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start))}
 function sums(rows){return rows.reduce((a,r)=>({work:a.work+work(r),travel:a.travel+Number(r.travel),km:a.km+Number(r.km||0),total:a.total+total(r)}),{work:0,travel:0,km:0,total:0})}
 function signKey(){return JSON.stringify(['semimonthly-10-25',nameKey($('employee').value),selectedPeriodStart()])}
+function foldersForYear(year){
+ const result=[];
+ for(let month=1;month<=12;month++){
+   const prefix=String(year).padStart(4,'0')+'-'+String(month).padStart(2,'0');
+   for(const cutoff of ['10','25']){
+     const end=prefix+'-'+cutoff;
+     result.push({start:periodStart(end),end});
+   }
+ }
+ return result.reverse();
+}
+function renderPeriodFolders(){
+ const year=Number($('folderYear').value), container=$('periodFolders');
+ if(!Number.isInteger(year)||year<1900||year>9998)return;
+ const employee=nameKey($('employee').value), active=selectedPeriodStart(), current=periodStart(today());
+ const grouped=new Map();
+ for(const row of db.entries){
+   if(nameKey(row.employee)!==employee||!validDate(row.date))continue;
+   const start=periodStart(row.date);
+   if(!grouped.has(start))grouped.set(start,[]);
+   grouped.get(start).push(row);
+ }
+ container.replaceChildren();
+ for(const folder of foldersForYear(year)){
+   const rows=grouped.get(folder.start)||[], stats=sums(rows);
+   const b=document.createElement('button');b.type='button';b.className='period-folder';
+   b.setAttribute('aria-pressed',String(folder.start===active));
+   const heading=document.createElement('strong');
+   heading.textContent=folder.start+' — '+folder.end;
+   const label=document.createElement('small');
+   label.textContent=(folder.start===current?'Current period · ':'')+rows.length+' entries · '+fmt(stats.total)+' h';
+   const cutoff=document.createElement('span');cutoff.className='folder-cutoff';cutoff.textContent='Cutoff '+folder.end;
+   b.append(heading,label,cutoff);
+   b.onclick=()=>{selectWeek(folder.end);$('selectedSheet').scrollIntoView({behavior:'smooth',block:'start'})};
+   container.append(b);
+ }
+}
 function showSign(){const s=db.signoffs[signKey()]||{};$('supervisor').value=s.supervisor||'';$('signed').value=s.signed||''}
-function weekRender(){const start=selectedPeriodStart(),end=periodEnd(start);const rows=selected(),s=sums(rows);$('range').textContent=start+' to '+end+' (inclusive) • '+rows.length+' entries';$('periodCutoff').textContent='Cutoff: '+end+' • '+(Math.round((Date.parse(end+'T00:00:00Z')-Date.parse(start+'T00:00:00Z'))/86400000)+1)+' calendar days';$('workTotal').textContent=fmt(s.work);$('travelTotal').textContent=fmt(s.travel);$('kmTotal').textContent=Number(s.km.toFixed(1)).toString();$('grandTotal').textContent=fmt(s.total);const el=$('entries');el.replaceChildren();if(!rows.length){const p=document.createElement('p');p.className='hint';p.textContent='No entries for this employee and timesheet period.';el.append(p)}
+function weekRender(){const start=selectedPeriodStart(),end=periodEnd(start);const rows=selected(),s=sums(rows);$('range').textContent=start+' to '+end+' (inclusive) • '+rows.length+' entries';$('periodCutoff').textContent='Cutoff: '+end+' • '+(Math.round((Date.parse(end+'T00:00:00Z')-Date.parse(start+'T00:00:00Z'))/86400000)+1)+' calendar days';$('workTotal').textContent=fmt(s.work);$('travelTotal').textContent=fmt(s.travel);$('kmTotal').textContent=Number(s.km.toFixed(1)).toString();$('grandTotal').textContent=fmt(s.total);renderPeriodFolders();const el=$('entries');el.replaceChildren();if(!rows.length){const p=document.createElement('p');p.className='hint';p.textContent='No entries for this employee and timesheet period.';el.append(p)}
 for(const r of rows){const row=document.createElement('div');row.className='entry';const a=document.createElement('div'),h=document.createElement('h3'),p=document.createElement('p'),detail=document.createElement('p');h.textContent=r.date+' • '+(r.site||'No site entered');p.textContent=r.start+' – '+r.end+(mins(r.end)<mins(r.start)?' (+1 day)':'')+' • Travel '+fmt(r.travel)+' h';detail.textContent=[r.job?'Job: '+r.job:'',r.unit?'Unit: '+r.unit:'',Number(r.km)?r.km+' km':'',r.notes].filter(Boolean).join('\n');const controls=document.createElement('div');controls.className='buttons';for(const [label,fn] of [['Edit',()=>edit(r)],['Delete',()=>remove(r)]]){const b=document.createElement('button');b.textContent=label;b.type='button';if(label==='Delete')b.className='danger';b.onclick=fn;controls.append(b)}a.append(h,p,detail,controls);const hrs=document.createElement('div');hrs.className='hours';hrs.textContent=fmt(total(r))+' h';row.append(a,hrs);el.append(row)}}
 function updateEntry(){const r=fields(),w=work(r),t=total(r);$('entryWork').textContent=Number.isFinite(w)&&w>=0?fmt(w):'—';$('entryTotal').textContent=Number.isFinite(t)&&t>=0?fmt(t):'—'}
 let ticketRequest=0;
@@ -71,16 +108,19 @@ function validDate(v){return /^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(dateObj(v))&&
 function valid(r){return r&&typeof r.id==='string'&&typeof r.employee==='string'&&r.employee.trim()&&validDate(r.date)&&Number.isFinite(duration(r))&&duration(r)>0&&work(r)>=0&&Number.isFinite(Number(r.travel))&&Number(r.travel)>=0&&total(r)<=24&&Number.isFinite(Number(r.km))&&Number(r.km)>=0&&['job','site','unit','notes'].every(k=>typeof r[k]==='string')}
 function selectWeek(v){
  const start=periodStart(validDate(v)?v:today());
- $('week').value=periodEnd(start);db.week=start;persist();showSign();weekRender();
+ $('week').value=periodEnd(start);$('folderYear').value=periodEnd(start).slice(0,4);db.week=start;persist();showSign();weekRender();
 }
 function selectDatePeriod(v){selectWeek(v)}
 $('employee').value=db.employee||'';
 const initialPeriod=periodStart(!scheduleMigrated&&validDate(db.week)?db.week:today());
-$('week').value=periodEnd(initialPeriod);db.week=initialPeriod;if(scheduleMigrated)persist();
+$('week').value=periodEnd(initialPeriod);$('folderYear').value=periodEnd(initialPeriod).slice(0,4);db.week=initialPeriod;if(scheduleMigrated)persist();
+$('folderYear').onchange=()=>{if(!Number.isInteger(Number($('folderYear').value))||Number($('folderYear').value)<1900||Number($('folderYear').value)>9998)$('folderYear').value=periodEnd(selectedPeriodStart()).slice(0,4);renderPeriodFolders()};
+$('backToPeriods').onclick=()=>$('periodLibrary').scrollIntoView({behavior:'smooth',block:'start'});
 $('employee').addEventListener('input',()=>{db.employee=$('employee').value;persist();showSign();weekRender()});
 $('week').onchange=()=>selectWeek($('week').value);$('prev').onclick=()=>selectWeek(offset(selectedPeriodStart(),-1));$('next').onclick=()=>selectWeek(offset(periodEnd(selectedPeriodStart()),1));$('today').onclick=()=>selectDatePeriod(today());
 for(const id of ids)$(id).addEventListener('input',()=>{if(id==='job'||id==='site')ticketRequest++;updateEntry();draft()});
 $('entryForm').onsubmit=e=>{e.preventDefault();const prior=db.entries.find(x=>x.id===editing);const r={...prior,...fields(),id:editing||uid(),employee:$('employee').value.trim()};r.km=r.km||'0';if(!valid(r)){$('formError').textContent='Enter an employee name and valid shift. Shift plus outside travel cannot exceed 24 hours.';return}
+if(!inPeriod(r.date,selectedPeriodStart())&&!confirm('This entry belongs to the timesheet ending '+periodEnd(periodStart(r.date))+'. Save it in that separate pay period?'))return;
 const interval=x=>{const d=dateObj(x.date);d.setHours(0,0,0,0);const a=d.getTime()+mins(x.start)*60000;return [a,a+duration(x)*60000]};const [a,b]=interval(r);if(db.entries.some(x=>x.id!==r.id&&nameKey(x.employee)===nameKey(r.employee)&&(()=>{const [c,d]=interval(x);return a<d&&b>c})())){if(!confirm('This shift overlaps another saved shift. Save anyway?'))return}
 db.entries=db.entries.filter(x=>x.id!==r.id);db.entries.push(r);db.employee=r.employee;selectDatePeriod(r.date);reset();persist();weekRender();toast('Entry saved')};
 $('clear').onclick=reset;$('cancelEdit').onclick=reset;
